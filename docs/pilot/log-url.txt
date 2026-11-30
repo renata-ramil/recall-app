@@ -1,1 +1,1 @@
-PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE
+https://script.google.com/macros/s/AKfycbw9VKenK508AXxrzmMP2sGrV3ZeydkTNuo9duKaoZpDQEKr1fmRMmDeOdp6q_Yt03s/exec
