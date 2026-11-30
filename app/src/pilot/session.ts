@@ -4,7 +4,7 @@ import type { AppState } from '../state/store'
 import type { Question, Scenario } from '../api/types'
 import { PILOT } from './config'
 import { SCENARIOS } from './bank'
-import { COMMON_REVIEW_DAY } from './config'
+import { COMMON_REVIEW_DAY, COMPARISON } from './config'
 import { dayNumber, itemFor, pilotDay, todaysPlan } from './engine'
 
 export interface SessionPlan { skillIds: string[]; questions: Question[]; scenario: Scenario | undefined; checkin: boolean }
@@ -18,7 +18,7 @@ export function sessionPlan(state: AppState): SessionPlan {
   //a scenario every other day, rotating through the three in the content bank; none on check-in days or the common review day
   //main app: a scenario every other calendar day, rotating through the same three
   const day = PILOT ? pilotDay() : dayNumber()
-  const scenario = !plan.checkin && !(PILOT && day === COMMON_REVIEW_DAY) && day % 2 === 1 ? SCENARIOS[Math.floor((day - 1) / 2) % SCENARIOS.length] : undefined
+  const scenario = !plan.checkin && !(PILOT && COMPARISON && day === COMMON_REVIEW_DAY) && day % 2 === 1 ? SCENARIOS[Math.floor((day - 1) / 2) % SCENARIOS.length] : undefined
   return { skillIds: plan.skillIds, questions, scenario, checkin: plan.checkin }
 }
 

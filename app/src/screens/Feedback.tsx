@@ -14,7 +14,7 @@ export function FeedbackPill({ onDark, question }: { onDark?: boolean; question?
   const q = question ? `&question=${encodeURIComponent(question)}` : ''
   return (
     <button type="button" className="cap" onClick={() => nav(`/feedback?from=${encodeURIComponent(loc.pathname)}${q}`)}
-      style={{ height: 32, padding: '0 12px', borderRadius: 999, background: onDark ? 'rgba(255,255,255,0.14)' : 'var(--cream-2)', color: onDark ? 'var(--cream)' : 'var(--ink)', whiteSpace: 'nowrap', flex: 'none' }}>
+      style={{ height: 32, padding: '0 12px', borderRadius: 999, background: onDark ? 'rgba(255,255,255,0.14)' : 'var(--cream-2)', color: onDark ? 'var(--on-navy)' : 'var(--ink)', whiteSpace: 'nowrap', flex: 'none' }}>
       Send feedback
     </button>
   )

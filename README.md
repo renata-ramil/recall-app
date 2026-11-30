@@ -14,9 +14,11 @@ The main app has sign up and log in, with the terms of use and privacy policy ac
 
 To look around without signing up, choose "Try the demo" on the first screen, or log in with `demo@recall.app` and password `demo2026`. The demo account opens with a week of practice history.
 
+The main app works on phones and laptops. From 960px wide it shows a sidebar, Today with the plan, week, progress and every skill's fade curve side by side, and setup and practice as a centered card. It follows the device's light or dark setting.
+
 ## Pilot (Nov 2026)
 
-Pilot app: https://renata-ramil.github.io/recall-app/pilot/?code=YOURCODE. It adds a consent screen with a privacy notice and terms, study codes, a per-person split of skills into a personalized half (review when the estimate falls to the fade line) and a fixed half (1, 3 and 7 days, then one common review for both halves on day 11 and a pause on days 12 to 14), the 40 items and 3 scenarios from the content bank, real recall estimates from each person's answers, a closing check on days 15 and 16, and a row in the project's Google Sheet for every answer. Setup steps: `pilot/PILOT_SETUP.md`. Landing page with a price: https://renata-ramil.github.io/recall-app/landing/
+Pilot app: https://renata-ramil.github.io/recall-app/pilot/?code=YOURCODE. It is product testing: testers use Recall daily and tell me what works and what to change. It has a consent screen with a privacy notice and terms, study codes, the 40 items and 3 scenarios from the content bank, skills that come back when each person's recall estimate falls to the fade line, a one-tap rating after each session, a weekly four-question check-in, a feedback button on every screen, and a row in the project's private Google Sheet for each answer, rating, check-in and message. Setup steps: `pilot/PILOT_SETUP.md`. Landing page with a price: https://renata-ramil.github.io/recall-app/landing/
 
 ## What is in this repository
 

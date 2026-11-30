@@ -1,13 +1,14 @@
 import { useAuth } from '../auth/AuthContext'
 import { FeedbackPill } from './Feedback'
 import { useNavigate } from 'react-router-dom'
-import { api, FADE_THRESHOLD, fadeLabel, sortByPriority, skillState, whyToday } from '../api'
+import { api, FADE_THRESHOLD, fadeLabel, sortByPriority, skillState, stateFill, whyToday } from '../api'
+import { FadeCurve } from '../components/Visuals'
 import { todayKey, useStore } from '../state/store'
 import { Btn, Nav } from '../components/ui'
 import { PILOT } from '../pilot/config'
 import { sessionPlan } from '../pilot/session'
 import { useEffect } from 'react'
-import { dayNumber, isPauseDay, markRestDay, pilot, streak } from '../pilot/engine'
+import { dayNumber, isPauseDay, markRestDay, pilot, streak, surveyDue } from '../pilot/engine'
 
 function greeting(d = new Date(Date.now())): string {
   const h = d.getHours()
@@ -52,18 +53,18 @@ export function Today() {
   return (
     <div className="screen">
       {showCountdown ? (
-        <div className="safe-top" style={{ background: 'var(--mist)', padding: '48px 24px 12px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+        <div className="safe-top today-banner" style={{ background: 'var(--mist)', padding: '48px 24px 12px 24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
           <span className="body-b">{soonest.name} is close to fading</span>
         </div>
       ) : <div className="safe-top" style={{ paddingTop: 48 }} />}
 
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 16, padding: '16px 24px 0 24px' }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+      <div className="today-grid" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 16, padding: '16px 24px 0 24px' }}>
+        <div className="today-head" style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
           <h1 className="greet">{PILOT ? greeting() : (account ? `${greeting()}, ${account.name}` : greeting())}</h1>
           <FeedbackPill />
         </div>
 
-        <div style={{ background: 'var(--navy)', borderRadius: 32, padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div className="today-card" style={{ background: 'var(--navy)', borderRadius: 32, padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div className="num-xl on-dark">{sessionSkills.length}</div>
             <div style={{ flex: 1 }} className="title on-dark">{plan.checkin ? 'skills in the final check' : 'skills to refresh'}</div>
@@ -73,7 +74,9 @@ export function Today() {
             {sessionSkills.map(s => (
               <div key={s.id} style={{ minHeight: 44, borderRadius: 16, background: 'var(--paper)', padding: '8px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-                  <span className="body-b">{s.name}</span><span className="small-b">{fadeLabel(s)}</span>
+                  <span className="body-b" style={{ flex: 1, minWidth: 0 }}>{s.name}</span>
+                  {!PILOT && <span className="hide-phone"><FadeCurve recall={s.recall} halfLife={s.halfLifeDays ?? 3} width={56} height={22} /></span>}
+                  <span className="small-b" style={{ background: stateFill(skillState(s)), borderRadius: 999, padding: '2px 10px', whiteSpace: 'nowrap' }}>{fadeLabel(s)}</span>
                 </div>
                 {/* why this skill today: its state and how often postings for the person's roles ask for it */}
                 {!PILOT && <span className="cap muted">{whyToday(s, state.survey.targetRoles, (pilot().history[s.id] ?? []).length > 0)}</span>}
@@ -93,7 +96,18 @@ export function Today() {
             : <Btn cream onClick={start}>Start session</Btn>}
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {surveyDue() !== null && (
+          <button type="button" className="today-survey" onClick={() => nav('/checkin')}
+            style={{ background: 'var(--sand)', borderRadius: 24, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, textAlign: 'left' }}>
+            <span style={{ display: 'flex', flexDirection: 'column' }}>
+              <span className="body-b">Weekly check-in</span>
+              <span className="small">Four quick questions about how Recall is going.</span>
+            </span>
+            <span className="small-b" style={{ background: 'var(--paper)', borderRadius: 999, padding: '6px 14px', whiteSpace: 'nowrap' }}>1 minute</span>
+          </button>
+        )}
+
+        <div className="today-week" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
             <span className="body-b">{streakDays} day streak</span><span className="small muted">This week</span>
           </div>
@@ -105,6 +119,42 @@ export function Today() {
             ))}
           </div>
         </div>
+
+        {!PILOT && (() => {
+          const all = Object.values(pilot().history).flat()
+          const sure = all.filter(a => a.sure === 'sure')
+          const tiles: Array<[string, string, string]> = [
+            [String(pilot().doneDays.length), pilot().doneDays.length === 1 ? 'session done' : 'sessions done', 'var(--mist)'],
+            [all.length ? `${all.filter(a => a.right).length}/${all.length}` : '0', 'answers right', 'var(--mint)'],
+            [sure.length ? `${Math.round((sure.filter(a => a.right).length / sure.length) * 100)}%` : '–', '"I\'m sure" was right', 'var(--sand)'],
+          ]
+          return (
+            <section className="today-stats desk-only" aria-label="Your progress">
+              {tiles.map(([big, label, fill]) => (
+                <div key={label} style={{ background: fill, borderRadius: 20, padding: 16, display: 'flex', flexDirection: 'column', gap: 4, flex: 1, minWidth: 0 }}>
+                  <span className="h2" style={{ fontVariantNumeric: 'tabular-nums' }}>{big}</span><span className="cap">{label}</span>
+                </div>
+              ))}
+              <button type="button" className="small-b today-stats-link" onClick={() => nav('/progress')}>See all progress</button>
+            </section>
+          )
+        })()}
+
+        {!PILOT && (
+          <section className="today-glance desk-only" aria-label="All skills">
+            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+              <h2 className="body-b">All your skills</h2><span className="small muted">Memory since you last used each one</span>
+            </div>
+            {skills.map(s => (
+              <button key={s.id} type="button" className="glance-row" onClick={() => nav(`/skills/${s.id}`)}>
+                <span className="small-b" style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>{s.name}</span>
+                <FadeCurve recall={s.recall} halfLife={s.halfLifeDays ?? 3} width={96} height={30} />
+                <span className="cap" style={{ background: stateFill(skillState(s)), borderRadius: 999, padding: '2px 10px', whiteSpace: 'nowrap', width: 84, textAlign: 'center' }}>{fadeLabel(s)}</span>
+              </button>
+            ))}
+            <p className="cap muted">Solid line: how the memory faded since you last used the skill. Dot: today. Dashed: where it goes without practice. The dotted line marks faded.</p>
+          </section>
+        )}
       </div>
 
       <div className="safe-bottom" style={{ padding: '16px 24px 24px 24px' }}>

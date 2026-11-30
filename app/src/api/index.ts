@@ -36,6 +36,13 @@ export function jobWeightNotes(skillId: string, roles: string[]): string[] {
   })
 }
 
+//the highest share of postings that ask for this skill, over the chosen roles (0 to 100)
+export function topShare(skillId: string, roles: string[]): number {
+  const known = roles.filter(r => data.jobWeights.roles[r])
+  const use = known.length ? known : ['Other']
+  return Math.max(...use.map(r => Math.round((data.jobWeights.roles[r].skills[skillId]?.share ?? 0) * 100)))
+}
+
 //what matters most to the person, from setup: it tilts the priority toward job match or toward weak spots
 export const FOCUS_OPTIONS = ['Job match', 'Both equally', 'Weak spots'] as const
 let focus: string = 'Both equally'

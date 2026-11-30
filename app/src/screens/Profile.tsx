@@ -27,7 +27,7 @@ export function Profile() {
   const { account } = useAuth()
   const up = (patch: Partial<typeof s>) => set({ survey: { ...s, ...patch } })
   return (
-    <div className="screen">
+    <div className="screen page-screen">
       <div className="safe-top" style={{ padding: '48px 24px 0 24px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <h1 className="h1">Profile</h1>
         <p className="small muted">{PILOT ? `Study code ${pilot().code}` : `${account?.name ?? ''}${account?.field ? ` · ${fieldById(account.field)?.name}` : ''}`}, finished {s.finishedMonth} {s.finishedYear}</p>
@@ -65,15 +65,15 @@ export function Profile() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
           <Btn cream style={{ background: 'var(--cream-2)' }} onClick={() => { set({ remindersPaused: !state.remindersPaused }); if (PILOT) logEvent('reminder', { time: s.reminderTime ?? '', paused: state.remindersPaused ? 0 : 1 }) }}>{state.remindersPaused ? 'Resume reminders' : 'Pause reminders'}</Btn>
           <Btn cream style={{ background: 'var(--cream-2)' }} onClick={() => { if (PILOT) logEvent('delete_request'); resetPilot(); resetAll(); nav('/') }}>Delete my data</Btn>
-          <LinkRow label="Send feedback" onClick={() => nav('/feedback?from=/profile')} />
+          <LinkRow label="Send feedback" icon="feedback" onClick={() => nav('/feedback?from=/profile')} />
           {PILOT && <p className="small muted" style={{ textAlign: 'center' }}><Link to="/privacy">Privacy notice</Link> · <Link to="/terms">Terms of use</Link></p>}
           {!PILOT && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4, paddingBottom: 8 }}>
-              <LinkRow label="Progress" onClick={() => nav('/progress')} />
-              <LinkRow label="Account" detail={account?.email} onClick={() => nav('/account')} />
-              <LinkRow label="Fields" detail={fieldById(account?.field)?.name} onClick={() => nav('/fields')} />
-              <LinkRow label="Security and data" onClick={() => nav('/security')} />
-              <LinkRow label="Help" onClick={() => nav('/help')} />
+              <LinkRow label="Progress" icon="progress" onClick={() => nav('/progress')} />
+              <LinkRow label="Account" icon="account" detail={account?.email} onClick={() => nav('/account')} />
+              <LinkRow label="Fields" icon="fields" detail={fieldById(account?.field)?.name} onClick={() => nav('/fields')} />
+              <LinkRow label="Security and data" icon="security" onClick={() => nav('/security')} />
+              <LinkRow label="Help" icon="help" onClick={() => nav('/help')} />
               <p className="small muted" style={{ textAlign: 'center' }}><Link to="/legal/privacy">Privacy policy</Link> · <Link to="/legal/terms">Terms of use</Link></p>
             </div>
           )}

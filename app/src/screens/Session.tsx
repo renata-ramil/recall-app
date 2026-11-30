@@ -5,9 +5,11 @@ import type { ChoiceStep, ExplainStep } from '../api/types'
 import { todayKey, useStore, type Sure } from '../state/store'
 import { Btn, BottomBar, Check, Cross, IconBtn, Nav, Opt, Segments } from '../components/ui'
 import { PlanList } from './Onboarding'
-import { PILOT } from '../pilot/config'
+import { APP_VERSION, PILOT } from '../pilot/config'
+import { useState } from 'react'
 import { frozenPlan } from '../pilot/session'
-import { markDayDone, recordAnswer } from '../pilot/engine'
+import { markDayDone, recordAnswer, streak } from '../pilot/engine'
+import { FADE_THRESHOLD } from '../api'
 import { logEvent } from '../pilot/log'
 import type { PilotQuestion } from '../pilot/bank'
 import type { Scenario } from '../api/types'
@@ -239,8 +241,11 @@ export function scenarioPoints(sc: Scenario | undefined, choices: Record<number,
   return pts
 }
 
+const RATINGS = ['Too easy', 'About right', 'Too hard']
+
 export function SummaryScreen() {
   const nav = useNavigate()
+  const [rating, setRating] = useState<string | null>(null)
   const { state, setSession } = useStore()
   const s = state.session
   const mock = api.summary()
@@ -263,7 +268,18 @@ export function SummaryScreen() {
   return (
     <div className="screen">
       <div className="safe-top" style={{ background: 'var(--navy)', padding: '48px 24px 24px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <div className="title on-dark-2">Session complete</div>
+        {PILOT ? <div className="title on-dark-2">Session complete</div> : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <svg className="done-mark" width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
+              <circle cx="22" cy="22" r="20" fill="none" stroke="var(--on-navy-2)" strokeWidth="3" />
+              <path d="M13 22.5l6 6 12-13" fill="none" stroke="var(--on-navy-2)" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <span className="title on-dark">Session complete</span>
+              <span className="small on-dark-2">{streak()} day streak</span>
+            </div>
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 12 }}>
           <span className="num-xl on-dark">{recalled} of {total}</span><span className="title on-dark">recalled</span>
         </div>
@@ -272,7 +288,26 @@ export function SummaryScreen() {
           <div style={{ display: 'flex', flexDirection: 'column' }}><span className="num-l on-dark">{duration}</span><span className="small on-dark-2">minutes</span></div>
         </div>
       </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 4 }}>
+      {!PILOT && (
+        <div className="moved-list">
+          {changes.map((c, i) => (
+            <div key={c.skillId} className="moved" style={{ ['--d' as string]: `${i * 180}ms` }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                <span className="body-b">{c.name}</span>
+                <span className="small-b" style={{ color: c.improved ? 'var(--good-ink)' : 'var(--warn-ink)' }}>{c.next}</span>
+              </div>
+              <div className="moved-track" role="img" aria-label={`${recallWord(c.before)} before, ${recallWord(c.after)} now`}>
+                <span className="moved-line" style={{ left: `${FADE_THRESHOLD * 100}%` }} />
+                <span className="moved-fill" style={{ ['--from' as string]: `${Math.round(c.before * 100)}%`, ['--to' as string]: `${Math.round(c.after * 100)}%`, background: c.improved ? 'var(--navy)' : 'var(--ochre)' }} />
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }} className="cap muted">
+                <span>Before: {recallWord(c.before)}</span><span>Now: {recallWord(c.after)}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {PILOT && <div style={{ display: 'flex', flexDirection: 'column', gap: 4, paddingTop: 4 }}>
         {changes.map(c => (
           <div key={c.skillId} style={{ background: c.improved ? 'var(--mint)' : 'var(--ochre)', padding: '12px 24px', display: 'flex', flexDirection: 'column' }}>
             <span className="body-b">{c.name}</span>
@@ -281,9 +316,13 @@ export function SummaryScreen() {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
       <div style={{ flex: 1, minHeight: 0, padding: '16px 24px 0 24px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div className="title" id="use-label">Where could you use one of these skills this week?</div>
+        <div className="title" id="rate-label">How was today's session?</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }} role="group" aria-labelledby="rate-label">
+          {RATINGS.map(o => <Opt key={o} selected={rating === o} onClick={() => { if (rating !== o) logEvent('session_rating', { rating: o, right: recalled, total, app: PILOT ? APP_VERSION : 'main' }); setRating(o) }}>{o}</Opt>)}
+        </div>
+        <div className="title" id="use-label" style={{ marginTop: 8 }}>Where could you use one of these skills this week?</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }} role="group" aria-labelledby="use-label">
           {mock.useThisWeekOptions.map(o => <Opt key={o} selected={s.useThisWeek === o} onClick={() => { setSession({ useThisWeek: o }); if (PILOT) logEvent('use_this_week', { answer: o }) }}>{o}</Opt>)}
         </div>
@@ -301,11 +340,11 @@ export function SkillsTab() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
           <h1 className="h1">Your skills</h1>
           <div style={{ display: 'flex', gap: 8 }}>
-            {!PILOT && <button type="button" className="cap" onClick={() => nav('/progress')} style={{ height: 32, padding: '0 12px', borderRadius: 999, background: 'var(--navy)', color: 'var(--cream)', whiteSpace: 'nowrap' }}>Progress</button>}
+            {!PILOT && <button type="button" className="cap" onClick={() => nav('/progress')} style={{ height: 32, padding: '0 12px', borderRadius: 999, background: 'var(--navy)', color: 'var(--on-navy)', whiteSpace: 'nowrap' }}>Progress</button>}
             <FeedbackPill />
           </div>
         </div>
-        <p className="small muted">Sorted by priority, recall today on the right</p>
+        <p className="small muted">{PILOT ? 'Sorted by priority, recall today on the right' : 'Sorted by priority. The bar is how often postings for your roles ask for the skill, and the curve is where it is heading.'}</p>
       </div>
       <div style={{ flex: 1, minHeight: 0, paddingTop: 12 }}>
         <PlanList onPick={id => nav(`/skills/${id}`)} />

@@ -16,11 +16,15 @@ import { Consent, PrivacyScreen, TermsScreen } from './pilot/Consent'
 import { AuthProvider, useAuth } from './auth/AuthContext'
 import { FeedbackScreen } from './screens/Feedback'
 import { ProgressScreen } from './screens/Progress'
+import { CheckinScreen } from './screens/Checkin'
 import { LogIn, SignUp } from './screens/Auth'
 import { FieldPicker, FieldPreview, FieldsScreen } from './screens/Fields'
+import { Sidebar } from './components/Sidebar'
 import { AccountScreen, AppPrivacy, AppTerms, ChangePassword, HelpScreen, SecurityScreen } from './screens/Account'
 
 if (PILOT) void flush()
+//the main app follows the device's light or dark setting; the pilot keeps one look for every tester
+if (!PILOT) document.documentElement.classList.add('auto-dark')
 
 //pilot entry: the consent screen first, then setup, then Today
 function PilotHome() {
@@ -55,8 +59,16 @@ function Guard({ children }: { children: React.ReactNode }) {
 
 function App() {
   const fixed = new URLSearchParams(window.location.search).has('frame')
+  const { account } = useAuth()
+  const { state } = useStore()
+  const path = useLocation().pathname
+  //laptop layout: a sidebar beside the signed-in app, the welcome page full width, setup and sessions as a centered card
+  const side = !PILOT && !fixed && Boolean(account) && state.onboarded && !path.startsWith('/setup') && !path.startsWith('/session') && path !== '/'
+  const wide = !fixed && path === '/' && !account
   return (
-    <div className={`app${fixed ? ' fixed-frame' : ''}`}>
+    <div className={`shell${side ? ' has-side' : ''}${wide ? ' is-wide' : ''}`}>
+    {side && <Sidebar />}
+    <div className={`app${fixed ? ' fixed-frame' : ''}${side ? ' app-side' : ''}${wide ? ' app-wide' : ''}`}>
       <Routes>
         <Route path="/" element={PILOT ? <PilotHome /> : <Home />} />
         <Route path="/signup" element={<SignUp />} />
@@ -72,6 +84,7 @@ function App() {
         <Route path="/account/password" element={<Guard><ChangePassword /></Guard>} />
         <Route path="/security" element={<Guard><SecurityScreen /></Guard>} />
         <Route path="/progress" element={<Guard><ProgressScreen /></Guard>} />
+        <Route path="/checkin" element={<Guard><CheckinScreen /></Guard>} />
         <Route path="/privacy" element={<PrivacyScreen />} />
         <Route path="/terms" element={<TermsScreen />} />
         <Route path="/setup/survey" element={<Guard><SetupSurvey /></Guard>} />
@@ -87,6 +100,7 @@ function App() {
         <Route path="/profile" element={<Guard><Profile /></Guard>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+    </div>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, FOCUS_OPTIONS, fadeLabel, sortByPriority, skillState, stateFill } from '../api'
+import { api, FOCUS_OPTIONS, fadeLabel, sortByPriority, skillState, stateFill, topShare } from '../api'
+import { FadeCurve, ShareBar } from '../components/Visuals'
 import { useStore } from '../state/store'
 import { Btn, BottomBar, Check, Note, Opt, StepHeader } from '../components/ui'
 import { PILOT } from '../pilot/config'
@@ -19,15 +20,25 @@ export function Welcome() {
   const { resetAll } = useStore()
   const bars: Array<[number, string]> = [[220, 'sky'], [188, 'sky'], [156, 'sky'], [128, 'sky'], [100, 'sand'], [76, 'ochre'], [56, 'ochre']]
   return (
-    <div className="screen" style={{ background: 'var(--navy)' }}>
-      <div className="safe-top" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 24, padding: '48px 24px 32px 24px', minHeight: 0 }}>
+    <div className="screen welcome" style={{ background: 'var(--navy)' }}>
+      <div className="safe-top welcome-hero" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 24, padding: '48px 24px 32px 24px', minHeight: 0 }}>
         <div className="h2 on-dark">Recall</div>
-        <div aria-hidden="true" style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 12, minHeight: 0 }}>
+        <div aria-hidden="true" className="bars" style={{ flex: 1, display: 'flex', alignItems: 'flex-end', gap: 12, minHeight: 0 }}>
           {bars.map(([h, c], i) => <div key={i} style={{ flex: 1, height: h, borderRadius: 999, background: `var(--${c})` }} />)}
         </div>
         <h1 className="num-l on-dark">Keep the skills you worked for.</h1>
       </div>
-      <div className="safe-bottom" style={{ background: 'var(--paper)', borderRadius: '32px 32px 0 0', padding: '32px 24px 32px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="safe-bottom welcome-panel" style={{ background: 'var(--paper)', borderRadius: '32px 32px 0 0', padding: '32px 24px 32px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        {!PILOT && (
+          <>
+            <h2 className="h1 desk-only">Five minutes a day keeps your degree working for you.</h2>
+            <ul className="welcome-points desk-only">
+              <li><b>1</b><span className="body">Add your courses. Recall maps them to the skills employers ask for.</span></li>
+              <li><b>2</b><span className="body">A forgetting model estimates which skills are fading right now.</span></li>
+              <li><b>3</b><span className="body">Each day you practice the few that matter most for your target roles, ranked from 6,579 real job postings.</span></li>
+            </ul>
+          </>
+        )}
         <p className="title" style={{ fontWeight: 500 }}>Skills are like muscles: they weaken without training. Recall finds the ones from your program that are fading and matter for the job you want, and trains them in five minutes a day.</p>
         <Note>Uploading a transcript is optional. If you do, it is read once to find your courses, then deleted. You can stop anytime.</Note>
         {PILOT
@@ -273,23 +284,25 @@ export function TopicPicker() {
 
 export function PlanList({ onPick }: { onPick?: (id: string) => void }) {
   const { state } = useStore()
-  const skills = sortByPriority(api.skills(state.survey.targetRoles).filter(s => state.topics[s.id]?.ticked ?? true))
+  const roles = state.survey.targetRoles
+  const skills = sortByPriority(api.skills(roles).filter(s => state.topics[s.id]?.ticked ?? true))
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {skills.map(s => {
+    <div className="plan-list">
+      {skills.map((s, i) => {
         const row = (
           <>
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
-              <span className="body-b">{s.name}</span>
-              <span className="small">Job weight {s.jobWeight.toFixed(1)}</span>
-            </div>
-            <div className="body-b">{fadeLabel(s)}</div>
+            <span className="plan-rank cap" aria-hidden="true">{i + 1}</span>
+            <span className="body-b plan-name">{s.name}</span>
+            <span className="plan-meta">
+              {PILOT ? <span className="small">Job weight {s.jobWeight.toFixed(1)}</span> : <ShareBar pct={topShare(s.id, roles)} />}
+              {!PILOT && <span className="hide-phone"><FadeCurve recall={s.recall} halfLife={s.halfLifeDays ?? 3} width={72} height={28} /></span>}
+            </span>
+            <span className="small-b plan-state" style={{ background: stateFill(skillState(s)) }}>{fadeLabel(s)}</span>
           </>
         )
-        const style = { height: 64, background: stateFill(skillState(s)), padding: '0 24px', display: 'flex', alignItems: 'center', gap: 16, width: '100%' } as const
         return onPick
-          ? <button type="button" key={s.id} style={style} onClick={() => onPick(s.id)} aria-label={`${s.name}, ${fadeLabel(s)}`}>{row}</button>
-          : <div key={s.id} style={style}>{row}</div>
+          ? <button type="button" key={s.id} className="plan-row" onClick={() => onPick(s.id)} aria-label={`${s.name}, ${fadeLabel(s)}, asked in ${topShare(s.id, roles)}% of postings`}>{row}</button>
+          : <div key={s.id} className="plan-row">{row}</div>
       })}
     </div>
   )
@@ -315,7 +328,7 @@ export function YourPlan() {
   }
   return (
     <div className="screen">
-      <StepHeader step={4} total={4} title="Your plan" subtitle="Sorted by priority, recall today on the right" onBack={() => nav('/setup/topics')} />
+      <StepHeader step={4} total={4} title="Your plan" subtitle={PILOT ? "Sorted by priority, recall today on the right" : "Sorted by priority. The bar is how often postings for your roles ask for each skill."} onBack={() => nav('/setup/topics')} />
       <div style={{ flex: 1, minHeight: 0, paddingTop: 12 }}><PlanList /></div>
       <BottomBar><Btn onClick={start}>Start today's practice</Btn></BottomBar>
     </div>

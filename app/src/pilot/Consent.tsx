@@ -18,12 +18,12 @@ export function Consent() {
     <div className="screen">
       <div className="safe-top" style={{ background: 'var(--navy)', padding: '48px 24px 24px 24px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div className="h2 on-dark">Recall pilot</div>
-        <p className="body on-dark">Two weeks, about five minutes a day.</p>
+        <p className="body on-dark">About five minutes a day, for as long as you like.</p>
       </div>
       <div style={{ flex: 1, minHeight: 0, padding: '16px 24px 0 24px', display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
-        <p className="body">Recall is my capstone project at Minerva University. In this pilot I am testing whether the app works and what to change. The results are lessons about Recall only.</p>
-        <p className="body">Each day you answer a few practice questions on data science skills and sometimes one short work scenario. On days 15 and 16 there is a short final check.</p>
-        <p className="body">The app splits your skills into two groups. One group comes back when my forgetting estimate says it is fading. The other group comes back on a fixed schedule. Both groups get the same kind of questions.</p>
+        <p className="body">Recall is my capstone project at Minerva University. This is product testing: you use the app, tell me what works and what does not, and I change Recall based on what you say.</p>
+        <p className="body">Each day you answer a few practice questions on data science skills and sometimes one short work scenario. Skills come back when the app estimates they are fading.</p>
+        <p className="body">After each session you can rate it in one tap, and once a week the app asks four short questions about how it is going. You can send feedback from any screen.</p>
         <Note>I only see your study code and your answers in the app. I never ask for your name, email or grades here. You can stop at any time, and I will delete your answers if you ask.</Note>
         <div className="field" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <label htmlFor="code" className="small-b">Your study code</label>

@@ -1,3 +1,5 @@
+import { PILOT } from '../pilot/config'
+import { Icon } from './Visuals'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 
 export function Btn({ cream, off, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { cream?: boolean; off?: boolean }) {
@@ -81,7 +83,8 @@ export function Nav({ active, onGo }: { active: 'today' | 'skills' | 'profile'; 
   return (
     <nav className="nav" aria-label="Main">
       {tabs.map(([k, label]) => (
-        <button key={k} type="button" className={active === k ? 'on' : undefined} aria-current={active === k ? 'page' : undefined} onClick={() => onGo(k)}>{label}</button>
+        <button key={k} type="button" className={active === k ? 'on' : undefined} aria-current={active === k ? 'page' : undefined} onClick={() => onGo(k)}
+          style={PILOT ? undefined : { gap: 8 }}>{!PILOT && <Icon name={k} size={18} />}{label}</button>
       ))}
     </nav>
   )

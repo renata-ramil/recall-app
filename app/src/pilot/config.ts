@@ -5,7 +5,15 @@ export const PILOT = import.meta.env.VITE_PILOT === '1'
 const PASTE_URL_HERE = ''
 export const LOG_URL: string = (import.meta.env.VITE_LOG_URL as string | undefined) || PASTE_URL_HERE
 
-export const APP_VERSION = 'pilot-1'
+export const APP_VERSION = 'pilot-2'
+
+//pilot-2 is product testing only: every skill follows the forgetting estimate, with no second schedule,
+//no common review, no pause and no closing check. Testers give feedback in the app instead.
+//The values below belong to the earlier comparison design and only apply when COMPARISON is true.
+export const COMPARISON = false
+
+//product testing: a short check-in every 7 days, and a rating after each session
+export const SURVEY_EVERY_DAYS = 7
 
 //pilot length and the closing check-in
 export const PILOT_DAYS = 14

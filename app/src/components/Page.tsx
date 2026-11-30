@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { IconBtn } from './ui'
+import { Icon } from './Visuals'
 import type { Section } from '../pilot/legal'
 
 //a plain subpage: back button, title, scrolling body and an optional bottom area
 export function Page({ title, subtitle, back = -1, children, bottom }: { title: string; subtitle?: string; back?: string | -1; children: ReactNode; bottom?: ReactNode }) {
   const nav = useNavigate()
   return (
-    <div className="screen">
+    <div className="screen page-screen">
       <div className="safe-top" style={{ padding: '48px 24px 0 24px', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <div style={{ height: 44, display: 'flex', alignItems: 'center' }}>
           <IconBtn aria-label="Back" onClick={() => (back === -1 ? nav(-1) : nav(back))} />
@@ -49,10 +50,11 @@ export function TextField({ id, label, type = 'text', value, onChange, autoCompl
 }
 
 //a tappable row that opens a subpage
-export function LinkRow({ label, detail, onClick }: { label: string; detail?: string; onClick: () => void }) {
+export function LinkRow({ label, detail, onClick, icon }: { label: string; detail?: string; onClick: () => void; icon?: string }) {
   return (
     <button type="button" onClick={onClick} className="ans ans-cream" style={{ alignItems: 'center', justifyContent: 'space-between', minHeight: 56 }}>
-      <span className="body-m">{label}</span>
+      {icon && <span style={{ width: 32, height: 32, borderRadius: 10, background: 'var(--paper)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Icon name={icon} size={18} /></span>}
+      <span className="body-m" style={{ flex: 1 }}>{label}</span>
       {detail && <span className="small muted">{detail}</span>}
     </button>
   )

@@ -1,6 +1,6 @@
 //pilot engine: study code, the per-person skill split, practice history, the two schedules and the forgetting estimate.
 //Everything lives in localStorage under its own key; every answer is also sent to the project's Google Sheet (log.ts).
-import { CHECKIN_FROM_DAY, CHECKIN_PER_DAY, COMMON_REVIEW_DAY, DUE_AT, FIXED_DAYS, MODEL, PAUSE_FROM_DAY, PILOT, PILOT_DAYS } from './config'
+import { CHECKIN_FROM_DAY, CHECKIN_PER_DAY, COMMON_REVIEW_DAY, COMPARISON, DUE_AT, SURVEY_EVERY_DAYS, FIXED_DAYS, MODEL, PAUSE_FROM_DAY, PILOT, PILOT_DAYS } from './config'
 import { itemsFor, type PilotQuestion } from './bank'
 import { logEvent } from './log'
 
@@ -19,6 +19,8 @@ export interface PilotState {
   doneDays: number[]
   //main app only: the mean grade (0 to 4) of the courses that cover each skill, when the person shares grades
   grades: Record<string, number>
+  //product testing: which weekly check-ins this person has answered or skipped (1 = first week)
+  surveys?: number[]
 }
 
 //the pilot keeps one state per device; the main app keeps one per account
@@ -85,7 +87,7 @@ export function giveConsent(code: string) {
   const clean = code.trim().toUpperCase()
   state = { ...blank(), code: clean, consentAt: Date.now(), startDate: String(dayNumber()), nudgeArm: seeded(clean + 'nudge')() < 0.5 ? 'plain' : 'streak' }
   save()
-  logEvent('consent', { nudge_arm: state.nudgeArm })
+  logEvent('consent', COMPARISON ? { nudge_arm: state.nudgeArm } : {})
 }
 
 //within-person split: shuffle the ticked skills with the code as seed, then alternate, so each half gets half the skills
@@ -95,10 +97,10 @@ export function assignGroups(ticked: string[], confidence: Record<string, number
   const first: Group = rnd() < 0.5 ? 'model' : 'fixed'
   const groups: Record<string, Group> = {}
   //the main app has no comparison: every skill follows the forgetting estimate
-  order.forEach((id, i) => { groups[id] = !PILOT ? 'model' : i % 2 === 0 ? first : first === 'model' ? 'fixed' : 'model' })
+  order.forEach((id, i) => { groups[id] = !PILOT || !COMPARISON ? 'model' : i % 2 === 0 ? first : first === 'model' ? 'fixed' : 'model' })
   state = { ...state, groups, confidence, finished }
   save()
-  if (PILOT) logEvent('split', { groups: JSON.stringify(groups), confidence: JSON.stringify(confidence), finished: finished ?? '' })
+  if (PILOT && COMPARISON) logEvent('split', { groups: JSON.stringify(groups), confidence: JSON.stringify(confidence), finished: finished ?? '' })
 }
 
 // ---------- the forgetting estimate ----------
@@ -163,7 +165,8 @@ function lastPracticeDay(skillId: string): number | null {
 export function isDue(skillId: string, today = dayNumber()): { due: boolean; overdue: number } {
   const first = firstPracticeDay(skillId)
   if (first === null || lastPracticeDay(skillId) === today) return { due: false, overdue: 0 }
-  if (state.groups[skillId] === 'fixed') {
+  //testers who started on the comparison build keep their old groups in storage; without COMPARISON every skill follows the estimate
+  if (COMPARISON && state.groups[skillId] === 'fixed') {
     //the closing check-in counts as a review too
     const reviews = (state.history[skillId] ?? []).length - 1
     const next = FIXED_DAYS[reviews]
@@ -180,13 +183,13 @@ export interface Plan { skillIds: string[]; checkin: boolean }
 export function todaysPlan(ticked: string[], priority: (id: string) => number): Plan {
   const today = dayNumber()
   const doneToday = ticked.filter(id => lastPracticeDay(id) === today)
-  if (PILOT && pilotDay() >= CHECKIN_FROM_DAY) {
+  if (PILOT && COMPARISON && pilotDay() >= CHECKIN_FROM_DAY) {
     const open = ticked.filter(id => (state.history[id] ?? []).length && !(state.history[id] ?? []).some(p => p.kind === 'checkin'))
     const todayChecked = ticked.filter(id => (state.history[id] ?? []).some(p => p.kind === 'checkin' && p.day === today))
     if (open.length || todayChecked.length) return { skillIds: [...todayChecked, ...open].slice(0, CHECKIN_PER_DAY), checkin: true }
   }
   //common last review: every practiced skill once, whatever its half or schedule
-  if (PILOT && pilotDay() === COMMON_REVIEW_DAY) {
+  if (PILOT && COMPARISON && pilotDay() === COMMON_REVIEW_DAY) {
     return { skillIds: ticked.filter(id => (state.history[id] ?? []).length), checkin: false }
   }
   //pause before the check: no practice in either half
@@ -245,7 +248,7 @@ export function recordAnswer(q: PilotQuestion, picked: string, sure: string, rig
   state = { ...state, userOffset: offset, history: { ...state.history, [skillId]: [...hist, entry] } }
   save()
   if (PILOT) logEvent('answer', {
-    skill: skillId, group: state.groups[skillId] ?? '', item: q.id, format: q.format, kind: entry.kind, shown_order: q.options.map(o => o.id).join(''),
+    skill: skillId, ...(COMPARISON ? { group: state.groups[skillId] ?? '' } : {}), item: q.id, format: q.format, kind: entry.kind, shown_order: q.options.map(o => o.id).join(''),
     picked, sure, right: right ? 1 : 0, dont_know: entry.dontKnow ? 1 : 0, gap_days: gap.toFixed(3),
     predicted: before.toFixed(4), half_life_days: half.toFixed(2), n_before: hist.length, user_offset: offset.toFixed(3),
   })
@@ -269,12 +272,13 @@ export function streak(): number {
 }
 
 export function isPauseDay(): boolean {
-  if (!PILOT) return false
+  if (!PILOT || !COMPARISON) return false
   const d = pilotDay()
   return d >= PAUSE_FROM_DAY && d < CHECKIN_FROM_DAY
 }
 
 export function isPilotOver(): boolean {
+  if (!COMPARISON) return false
   return pilotDay() > PILOT_DAYS && todaysPlanEmpty()
 }
 function todaysPlanEmpty(): boolean {
@@ -322,5 +326,17 @@ export function seedDemoHistory(skillIds: string[]) {
   }
   for (const id of Object.keys(history)) history[id].sort((a, b) => a.at - b.at)
   state = { ...state, history, doneDays }
+  save()
+}
+
+//product testing: the weekly check-in is due from day 7, once per 7 days, until answered or skipped
+export function surveyDue(): number | null {
+  if (!state.consentAt) return null
+  const week = Math.floor(pilotDay() / SURVEY_EVERY_DAYS)
+  if (week < 1 || (state.surveys ?? []).includes(week)) return null
+  return week
+}
+export function markSurvey(week: number) {
+  state = { ...state, surveys: [...(state.surveys ?? []), week] }
   save()
 }

@@ -48,8 +48,8 @@ export function AccountScreen() {
         <Info label="Terms and privacy accepted" value={day(account.termsAcceptedAt)} />
         <Info label="Last log-in" value={account.lastLoginAt ? when(account.lastLoginAt) : ''} />
       </div>
-      <LinkRow label="Change password" onClick={() => nav('/account/password')} />
-      <LinkRow label="Download my data" detail="JSON file" onClick={download} />
+      <LinkRow label="Change password" icon="security" onClick={() => nav('/account/password')} />
+      <LinkRow label="Download my data" icon="doc" detail="JSON file" onClick={download} />
       <Btn cream style={{ background: 'var(--cream-2)' }} onClick={() => { logOut(); refresh(); nav('/') }}>Log out</Btn>
       {!confirming
         ? <Btn cream style={{ background: 'var(--cream-2)' }} onClick={() => setConfirming(true)}>Delete account</Btn>
@@ -104,8 +104,8 @@ export function SecurityScreen() {
           {account.logins.map(t => <p key={t} className="small">{when(t)}</p>)}
         </section>
       )}
-      <LinkRow label="Privacy policy" onClick={() => nav('/legal/privacy')} />
-      <LinkRow label="Terms of use" onClick={() => nav('/legal/terms')} />
+      <LinkRow label="Privacy policy" icon="doc" onClick={() => nav('/legal/privacy')} />
+      <LinkRow label="Terms of use" icon="doc" onClick={() => nav('/legal/terms')} />
       {account && <Btn cream style={{ background: 'var(--cream-2)' }} onClick={() => { logOut(); refresh(); nav('/') }}>Log out of this device</Btn>}
     </Page>
   )
