@@ -28,7 +28,7 @@ The pilot build lives at https://renata-ramil.github.io/recall-app/pilot/ and th
 - Give each person a code (R01, R02, ...) and their own link: `https://renata-ramil.github.io/recall-app/pilot/?code=R01`. Keep the list of who has which code in a separate private file, not in the sheet.
 - Daily reminder: send everyone the same short message once a day, at the time each person picked in setup (the setup tab, column reminder).
 - Dry run first: you and one other person use it for two days before real participants start.
-- From day 7 the app asks each tester a weekly check-in (weekly_checkin tab). Answers to read each week: session_rating, weekly_checkin and feedback.
+- On day 3 and then weekly the app asks each tester a short check-in (weekly_checkin tab). Answers to read each week: session_rating, weekly_checkin and feedback.
 - Short follow-up chats with testers about what they wrote are the most useful part. Note what you change because of each one.
 - A delete request shows up in the delete_request tab. Delete all rows with that code in every tab.
 

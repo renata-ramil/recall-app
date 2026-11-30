@@ -18,7 +18,7 @@ The main app works on phones and laptops. From 960px wide it shows a sidebar, To
 
 ## Pilot (Nov 2026)
 
-Pilot app: https://renata-ramil.github.io/recall-app/pilot/?code=YOURCODE. It is product testing: testers use Recall daily and tell me what works and what to change. It has a consent screen with a privacy notice and terms, study codes, the 40 items and 3 scenarios from the content bank, skills that come back when each person's recall estimate falls to the fade line, a one-tap rating after each session, a weekly four-question check-in, a feedback button on every screen, and a row in the project's private Google Sheet for each answer, rating, check-in and message. Setup steps: `pilot/PILOT_SETUP.md`. Landing page with a price: https://renata-ramil.github.io/recall-app/landing/
+Pilot app: https://renata-ramil.github.io/recall-app/pilot/?code=YOURCODE. It is product testing: testers use Recall daily and tell me what works and what to change. It has a consent screen with a privacy notice and terms, study codes, the 40 items and 3 scenarios from the content bank, skills that come back when each person's recall estimate falls to the fade line, a one-tap rating after each session, a four-question check-in on day 3 and then weekly, a feedback button on every screen, and a row in the project's private Google Sheet for each answer, rating, check-in and message. Setup steps: `pilot/PILOT_SETUP.md`. Landing page with a price: https://renata-ramil.github.io/recall-app/landing/
 
 ## What is in this repository
 

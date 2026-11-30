@@ -63,7 +63,7 @@ def main():
     out += counts(rating['rating']) if 'rating' in rating else ['- none yet']
     out.append('')
 
-    out += ['## Weekly check-ins', '']
+    out += ['## Check-ins', '']
     wk = tabs.get('weekly_checkin', pd.DataFrame())
     if len(wk):
         for col, label in [('useful', 'How useful (1 to 5)'), ('keep_using', 'Likely to keep using (1 to 5)')]:

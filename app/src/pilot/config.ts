@@ -12,8 +12,8 @@ export const APP_VERSION = 'pilot-2'
 //The values below belong to the earlier comparison design and only apply when COMPARISON is true.
 export const COMPARISON = false
 
-//product testing: a short check-in every 7 days, and a rating after each session
-export const SURVEY_EVERY_DAYS = 7
+//product testing: a short check-in on day 3, then every 7 days, and a rating after each session
+export const SURVEY_DAYS = [3, 7, 14, 21, 28]
 
 //pilot length and the closing check-in
 export const PILOT_DAYS = 14

@@ -23,7 +23,7 @@ export function Consent() {
       <div style={{ flex: 1, minHeight: 0, padding: '16px 24px 0 24px', display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto' }}>
         <p className="body">Recall is my capstone project at Minerva University. This is product testing: you use the app, tell me what works and what does not, and I change Recall based on what you say.</p>
         <p className="body">Each day you answer a few practice questions on data science skills and sometimes one short work scenario. Skills come back when the app estimates they are fading.</p>
-        <p className="body">After each session you can rate it in one tap, and once a week the app asks four short questions about how it is going. You can send feedback from any screen.</p>
+        <p className="body">After each session you can rate it in one tap, and on day 3 and then once a week the app asks four short questions about how it is going. You can send feedback from any screen.</p>
         <Note>I only see your study code and your answers in the app. I never ask for your name, email or grades here. You can stop at any time, and I will delete your answers if you ask.</Note>
         <div className="field" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <label htmlFor="code" className="small-b">Your study code</label>

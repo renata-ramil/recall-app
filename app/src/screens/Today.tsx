@@ -100,7 +100,7 @@ export function Today() {
           <button type="button" className="today-survey" onClick={() => nav('/checkin')}
             style={{ background: 'var(--sand)', borderRadius: 24, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, textAlign: 'left' }}>
             <span style={{ display: 'flex', flexDirection: 'column' }}>
-              <span className="body-b">Weekly check-in</span>
+              <span className="body-b">Quick check-in</span>
               <span className="small">Four quick questions about how Recall is going.</span>
             </span>
             <span className="small-b" style={{ background: 'var(--paper)', borderRadius: 999, padding: '6px 14px', whiteSpace: 'nowrap' }}>1 minute</span>

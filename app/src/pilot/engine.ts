@@ -1,6 +1,6 @@
 //pilot engine: study code, the per-person skill split, practice history, the two schedules and the forgetting estimate.
 //Everything lives in localStorage under its own key; every answer is also sent to the project's Google Sheet (log.ts).
-import { CHECKIN_FROM_DAY, CHECKIN_PER_DAY, COMMON_REVIEW_DAY, COMPARISON, DUE_AT, SURVEY_EVERY_DAYS, FIXED_DAYS, MODEL, PAUSE_FROM_DAY, PILOT, PILOT_DAYS } from './config'
+import { CHECKIN_FROM_DAY, CHECKIN_PER_DAY, COMMON_REVIEW_DAY, COMPARISON, DUE_AT, SURVEY_DAYS, FIXED_DAYS, MODEL, PAUSE_FROM_DAY, PILOT, PILOT_DAYS } from './config'
 import { itemsFor, type PilotQuestion } from './bank'
 import { logEvent } from './log'
 
@@ -19,7 +19,7 @@ export interface PilotState {
   doneDays: number[]
   //main app only: the mean grade (0 to 4) of the courses that cover each skill, when the person shares grades
   grades: Record<string, number>
-  //product testing: which weekly check-ins this person has answered or skipped (1 = first week)
+  //product testing: which check-ins this person has answered or skipped, by their day (3, 7, 14 ...)
   surveys?: number[]
 }
 
@@ -329,14 +329,14 @@ export function seedDemoHistory(skillIds: string[]) {
   save()
 }
 
-//product testing: the weekly check-in is due from day 7, once per 7 days, until answered or skipped
+//product testing: a check-in is due on day 3, 7, 14 and so on, until answered or skipped; returns that check-in's day
 export function surveyDue(): number | null {
   if (!state.consentAt) return null
-  const week = Math.floor(pilotDay() / SURVEY_EVERY_DAYS)
-  if (week < 1 || (state.surveys ?? []).includes(week)) return null
-  return week
+  const day = [...SURVEY_DAYS].reverse().find(d => pilotDay() >= d)
+  if (day === undefined || (state.surveys ?? []).includes(day)) return null
+  return day
 }
-export function markSurvey(week: number) {
-  state = { ...state, surveys: [...(state.surveys ?? []), week] }
+export function markSurvey(day: number) {
+  state = { ...state, surveys: [...(state.surveys ?? []), day] }
   save()
 }

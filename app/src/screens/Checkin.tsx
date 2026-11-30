@@ -32,10 +32,10 @@ function Text({ id, label, value, onChange, placeholder }: { id: string; label: 
   )
 }
 
-//weekly product-testing check-in: four short questions about how Recall is going, sent to the private Sheet without a name or email
+//product-testing check-in on day 3 and then weekly: four short questions about how Recall is going, sent to the private Sheet without a name or email
 export function CheckinScreen() {
   const nav = useNavigate()
-  const week = surveyDue()
+  const day = surveyDue()
   const [useful, setUseful] = useState<string | null>(null)
   const [keep, setKeep] = useState<string | null>(null)
   const [best, setBest] = useState('')
@@ -43,24 +43,24 @@ export function CheckinScreen() {
   const [sent, setSent] = useState(false)
   const app = PILOT ? APP_VERSION : 'main'
 
-  if (sent || week === null) {
+  if (sent || day === null) {
     return (
       <Page title="Thank you" subtitle="Your check-in is on its way." back="/today" bottom={<Btn onClick={() => nav('/today')}>Back to today</Btn>}>
-        <p className="body">I read every answer. The next check-in comes in a week.</p>
+        <p className="body">I read every answer. The next check-in comes in about a week.</p>
       </Page>
     )
   }
   const ready = Boolean(useful && keep)
   return (
-    <Page title="Weekly check-in" subtitle="Four quick questions, about a minute." back="/today"
+    <Page title="Quick check-in" subtitle="Four quick questions, about a minute." back="/today"
       bottom={
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Btn off={!ready} onClick={() => {
             if (!ready) return
-            logEvent('weekly_checkin', { week, useful: useful!, keep_using: keep!, most_useful: best.trim(), change_first: change.trim(), app })
-            markSurvey(week); setSent(true)
+            logEvent('weekly_checkin', { day, useful: useful!, keep_using: keep!, most_useful: best.trim(), change_first: change.trim(), app })
+            markSurvey(day); setSent(true)
           }}>Send</Btn>
-          <Btn className="btn-soft" onClick={() => { logEvent('weekly_checkin_skipped', { week, app }); markSurvey(week); nav('/today') }}>Skip this week</Btn>
+          <Btn className="btn-soft" onClick={() => { logEvent('weekly_checkin_skipped', { day, app }); markSurvey(day); nav('/today') }}>Skip for now</Btn>
         </div>
       }>
       <Scale id="q-useful" label="How useful has Recall been so far?" low="Not useful" high="Very useful" value={useful} onPick={setUseful} />
