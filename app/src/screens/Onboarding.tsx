@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, FOCUS_OPTIONS, fadeLabel, sortByPriority, skillState, stateFill, topShare } from '../api'
+import { api, FOCUS_OPTIONS, fadeLabel, hasJobData, sortByPriority, skillState, stateFill, topShare } from '../api'
 import { FadeCurve, ShareBar } from '../components/Visuals'
 import { useStore } from '../state/store'
 import { Btn, BottomBar, Check, Note, Opt, StepHeader } from '../components/ui'
@@ -140,7 +140,8 @@ export function CourseRecord() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState(0)
   //pilot: no transcript upload, course titles only (and they stay on the device)
-  const phase = PILOT && state.transcript === 'before' ? 'typed' : state.transcript
+  //other fields: typed course titles only, since the transcript reader knows data science courses so far
+  const phase = (PILOT || !hasJobData()) && state.transcript === 'before' ? 'typed' : state.transcript
 
   //the mock parser: the file is read, never stored, and the result comes from mock data
   useEffect(() => {
@@ -199,7 +200,7 @@ export function CourseRecord() {
           <label htmlFor="typed" className="small-b">Your course titles, one per line</label>
           <div className="field" style={{ minHeight: 160, display: 'flex' }}>
             <textarea id="typed" className="body" rows={6} style={{ width: '100%', resize: 'vertical', cursor: 'text' }}
-              placeholder={'Intro to Statistics\nMachine Learning\nData Analysis with Python'}
+              placeholder={hasJobData() ? 'Intro to Statistics\nMachine Learning\nData Analysis with Python' : 'One course per line'}
               value={state.typedCourses} onChange={e => set({ typedCourses: e.target.value })} />
           </div>
           <Note>{PILOT ? 'This list stays on your device. You can also skip it and pick topics on the next step.' : 'No file and no grades needed. You can also skip this and pick topics on the next step.'}</Note>
@@ -294,14 +295,14 @@ export function PlanList({ onPick }: { onPick?: (id: string) => void }) {
             <span className="plan-rank cap" aria-hidden="true">{i + 1}</span>
             <span className="body-b plan-name">{s.name}</span>
             <span className="plan-meta">
-              {PILOT ? <span className="small">Job weight {s.jobWeight.toFixed(1)}</span> : <ShareBar pct={topShare(s.id, roles)} />}
+              {PILOT ? <span className="small">Job weight {s.jobWeight.toFixed(1)}</span> : hasJobData() ? <ShareBar pct={topShare(s.id, roles)} /> : null}
               {!PILOT && <span className="hide-phone"><FadeCurve recall={s.recall} halfLife={s.halfLifeDays ?? 3} width={72} height={28} /></span>}
             </span>
             <span className="small-b plan-state" style={{ background: stateFill(skillState(s)) }}>{fadeLabel(s)}</span>
           </>
         )
         return onPick
-          ? <button type="button" key={s.id} className="plan-row" onClick={() => onPick(s.id)} aria-label={`${s.name}, ${fadeLabel(s)}, asked in ${topShare(s.id, roles)}% of postings`}>{row}</button>
+          ? <button type="button" key={s.id} className="plan-row" onClick={() => onPick(s.id)} aria-label={hasJobData() ? `${s.name}, ${fadeLabel(s)}, asked in ${topShare(s.id, roles)}% of postings` : `${s.name}, ${fadeLabel(s)}`}>{row}</button>
           : <div key={s.id} className="plan-row">{row}</div>
       })}
     </div>
@@ -328,7 +329,7 @@ export function YourPlan() {
   }
   return (
     <div className="screen">
-      <StepHeader step={4} total={4} title="Your plan" subtitle={PILOT ? "Sorted by priority, recall today on the right" : "Sorted by priority. The bar is how often postings for your roles ask for each skill."} onBack={() => nav('/setup/topics')} />
+      <StepHeader step={4} total={4} title="Your plan" subtitle={PILOT ? "Sorted by priority, recall today on the right" : hasJobData() ? "Sorted by priority. The bar is how often postings for your roles ask for each skill." : "Sorted by priority: the skills most likely to be fading come first."} onBack={() => nav('/setup/topics')} />
       <div style={{ flex: 1, minHeight: 0, paddingTop: 12 }}><PlanList /></div>
       <BottomBar><Btn onClick={start}>Start today's practice</Btn></BottomBar>
     </div>

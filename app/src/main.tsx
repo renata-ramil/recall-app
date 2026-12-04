@@ -18,7 +18,8 @@ import { FeedbackScreen } from './screens/Feedback'
 import { ProgressScreen } from './screens/Progress'
 import { CheckinScreen } from './screens/Checkin'
 import { LogIn, SignUp } from './screens/Auth'
-import { FieldPicker, FieldPreview, FieldsScreen } from './screens/Fields'
+import { FieldPicker, FieldsScreen } from './screens/Fields'
+import { setActiveField } from './content/modules'
 import { Sidebar } from './components/Sidebar'
 import { AccountScreen, AppPrivacy, AppTerms, ChangePassword, HelpScreen, SecurityScreen } from './screens/Account'
 
@@ -77,7 +78,6 @@ function App() {
         <Route path="/legal/terms" element={<AppTerms />} />
         <Route path="/help" element={<HelpScreen />} />
         <Route path="/feedback" element={<FeedbackScreen />} />
-        <Route path="/fields/:id" element={<FieldPreview />} />
         <Route path="/setup/field" element={<Guard><FieldPicker /></Guard>} />
         <Route path="/fields" element={<Guard><FieldsScreen /></Guard>} />
         <Route path="/account" element={<Guard><AccountScreen /></Guard>} />
@@ -110,8 +110,10 @@ function Root() {
   const { account } = useAuth()
   //point the engine at this account's history before any screen reads it
   useMemo(() => engineFor(account?.id ?? null), [account?.id])
+  //the field decides which skills and questions every screen shows; a new field reloads the app state
+  if (!PILOT) setActiveField(account?.field)
   return (
-    <StoreProvider key={account?.id ?? 'none'}>
+    <StoreProvider key={`${account?.id ?? 'none'}:${PILOT ? '' : account?.field ?? ''}`}>
       <BrowserRouter basename={import.meta.env.BASE_URL}><App /></BrowserRouter>
     </StoreProvider>
   )

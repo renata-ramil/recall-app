@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
-import { api, fadeLabel, jobWeightNotes, skillState, stateFill } from '../api'
+import { api, fadeLabel, hasJobData, jobWeightNotes, skillState, stateFill } from '../api'
 import { useStore } from '../state/store'
 import type { SkillDetail as Detail } from '../api/types'
 import { IconBtn } from '../components/ui'
@@ -91,7 +91,7 @@ export function SkillDetailScreen() {
           <div style={{ display: 'flex', flexDirection: 'column' }}><span className="h1">{fadeLabel(skill)}</span><span className="small">how this skill stands today</span></div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
             <span className="body-b">Half-life {skill.halfLifeDays ?? d.halfLifeDays} days</span>
-            <span className="body-b">Job weight {skill.jobWeight.toFixed(1)}</span>
+            {hasJobData() && <span className="body-b">Job weight {skill.jobWeight.toFixed(1)}</span>}
           </div>
         </div>
         <p className="small">{api.plain(skill.id)}</p>

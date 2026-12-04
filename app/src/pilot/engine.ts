@@ -200,7 +200,7 @@ export function todaysPlan(ticked: string[], priority: (id: string) => number): 
   return { skillIds: [...doneToday, ...due, ...fresh].filter((v, i, a) => a.indexOf(v) === i).slice(0, 3), checkin: false }
 }
 
-//the item for this skill today: rotate through its four items; a check-in uses the one seen longest ago
+//the item for this skill today: new items first; a check-in uses the one seen longest ago
 export function itemFor(skillId: string, checkin: boolean): PilotQuestion | undefined {
   const q = pickItem(skillId, checkin)
   return q && shuffled(q)
@@ -220,11 +220,10 @@ function pickItem(skillId: string, checkin: boolean): PilotQuestion | undefined 
   const h = state.history[skillId] ?? []
   const todays = h.find(p => p.day === dayNumber() && p.kind === (checkin ? 'checkin' : 'practice'))
   if (todays) return items.find(q => q.id === todays.itemId)
-  if (checkin) {
-    const lastSeen = (id: string) => Math.max(-1, ...h.filter(p => p.itemId === id).map(p => p.at))
-    return [...items].sort((a, b) => lastSeen(a.id) - lastSeen(b.id))[0]
-  }
-  return items[h.filter(p => p.kind === 'practice').length % items.length]
+  const lastSeen = (id: string) => Math.max(-1, ...h.filter(p => p.itemId === id).map(p => p.at))
+  if (checkin) return [...items].sort((a, b) => lastSeen(a.id) - lastSeen(b.id))[0]
+  //practice: the first item (easiest first) not seen yet; once all are seen, the one seen longest ago
+  return items.find(q => lastSeen(q.id) < 0) ?? [...items].sort((a, b) => lastSeen(a.id) - lastSeen(b.id))[0]
 }
 
 //record one answer, update the person's offset, and send the row

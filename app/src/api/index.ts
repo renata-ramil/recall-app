@@ -2,13 +2,16 @@
 import raw from './mock-data.json'
 import { PILOT } from '../pilot/config'
 import { daysUntilFade as pDaysUntilFade, halfLifeDays as pHalf, recallNow as pRecall } from '../pilot/engine'
-import { SKILL_IDS } from '../pilot/bank'
+import { activeSkillIds } from '../pilot/bank'
+import { activeModule } from '../content/modules'
 import type { MockData, Skill, SkillState, Question, Scenario, SkillDetail, Summary, SummaryChange, Today, Topic, Transcript, Survey, Verdicts } from './types'
 
 const data = raw as unknown as MockData
 
 export const FADE_THRESHOLD = data.fadeThreshold
 export const ROLE_OPTIONS = data.user.survey.targetRoleOptions
+//only data science has job posting data; other fields rank skills by how faded they are
+export const hasJobData = () => !activeModule()
 
 export function skillState(s: Pick<Skill, 'recall' | 'daysUntilFade'>): SkillState {
   if (s.recall < FADE_THRESHOLD) return 'faded'
@@ -18,6 +21,7 @@ export function skillState(s: Pick<Skill, 'recall' | 'daysUntilFade'>): SkillSta
 
 //job weight from real postings: the average over the chosen roles, never below the floor
 export function jobWeight(skillId: string, roles: string[]): number {
+  if (!hasJobData()) return 1
   const known = roles.filter(r => data.jobWeights.roles[r])
   const use = known.length ? known : ['Other']
   const mean = use.reduce((sum, r) => sum + (data.jobWeights.roles[r].skills[skillId]?.weight ?? 0), 0) / use.length
@@ -26,6 +30,7 @@ export function jobWeight(skillId: string, roles: string[]): number {
 
 //one plain line per role, e.g. "Asked for in 70% of 680 data scientist postings"
 export function jobWeightNotes(skillId: string, roles: string[]): string[] {
+  if (!hasJobData()) return []
   const known = roles.filter(r => data.jobWeights.roles[r])
   const use = known.length ? known : ['Other']
   return use.map(r => {
@@ -38,6 +43,7 @@ export function jobWeightNotes(skillId: string, roles: string[]): string[] {
 
 //the highest share of postings that ask for this skill, over the chosen roles (0 to 100)
 export function topShare(skillId: string, roles: string[]): number {
+  if (!hasJobData()) return 0
   const known = roles.filter(r => data.jobWeights.roles[r])
   const use = known.length ? known : ['Other']
   return Math.max(...use.map(r => Math.round((data.jobWeights.roles[r].skills[skillId]?.share ?? 0) * 100)))
@@ -92,10 +98,16 @@ export function recallWord(r: number): string {
 
 const withWeight = (roles: string[]) => (s: Omit<Skill, 'jobWeight'>): Skill => ({ ...s, jobWeight: jobWeight(s.id, roles) })
 
+//the topics of the person's field; data science keeps its designed defaults
+function topicList(): Topic[] {
+  const m = activeModule()
+  return m ? m.topics.map(t => ({ ...t, ticked: false, confidence: null })) : data.topics
+}
+
 //every skill from the content bank, with recall and fade from the person's own practice history
 function baseSkills(): Omit<Skill, 'jobWeight'>[] {
-  return SKILL_IDS.map(id => ({
-    id, name: data.topics.find(t => t.id === id)?.name ?? id,
+  return activeSkillIds().map(id => ({
+    id, name: topicList().find(t => t.id === id)?.name ?? id,
     recall: pRecall(id), daysUntilFade: pDaysUntilFade(id), halfLifeDays: Math.round(pHalf(id)),
   }))
 }
@@ -107,10 +119,10 @@ export function sessionSkillIds(roles: string[], ticked: (id: string) => boolean
 
 export const api = {
   user: () => data.user,
-  survey: (): Survey => data.user.survey,
+  survey: (): Survey => { const m = activeModule(); return m ? { ...data.user.survey, targetRoleOptions: m.roles } : data.user.survey },
   transcript: (): Transcript => data.transcript,
-  topics: (): Topic[] => data.topics,
-  plain: (id: string): string => data.topics.find(t => t.id === id)?.plain ?? '',
+  topics: (): Topic[] => topicList(),
+  plain: (id: string): string => topicList().find(t => t.id === id)?.plain ?? '',
   skills: (roles: string[]): Skill[] => baseSkills().map(withWeight(roles)),
   skill: (id: string, roles: string[] = []): Skill | undefined => {
     const s = baseSkills().find(x => x.id === id)

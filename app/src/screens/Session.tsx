@@ -1,6 +1,6 @@
 import { FeedbackPill } from './Feedback'
 import { useNavigate } from 'react-router-dom'
-import { api, recallWord } from '../api'
+import { api, hasJobData, recallWord } from '../api'
 import type { ChoiceStep, ExplainStep } from '../api/types'
 import { todayKey, useStore, type Sure } from '../state/store'
 import { Btn, BottomBar, Check, Cross, IconBtn, Nav, Opt, Segments } from '../components/ui'
@@ -344,7 +344,7 @@ export function SkillsTab() {
             <FeedbackPill />
           </div>
         </div>
-        <p className="small muted">{PILOT ? 'Sorted by priority, recall today on the right' : 'Sorted by priority. The bar is how often postings for your roles ask for the skill, and the curve is where it is heading.'}</p>
+        <p className="small muted">{PILOT ? 'Sorted by priority, recall today on the right' : hasJobData() ? 'Sorted by priority. The bar is how often postings for your roles ask for the skill, and the curve is where it is heading.' : 'Sorted by priority: the skills most likely to be fading come first. The curve is where each one is heading.'}</p>
       </div>
       <div style={{ flex: 1, minHeight: 0, paddingTop: 12 }}>
         <PlanList onPick={id => nav(`/skills/${id}`)} />

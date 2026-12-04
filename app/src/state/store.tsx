@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { api, setFocus } from '../api'
 import { PILOT } from '../pilot/config'
 import { appKey, currentAccount } from '../auth/account'
+import { activeModule } from '../content/modules'
 
 export type Sure = 'sure' | 'notSure' | 'dontKnow'
 export interface AnswerRecord { questionId: string; optionId: string; sure: Sure; right: boolean }
@@ -74,10 +75,12 @@ function initial(): AppState {
   const s = api.survey()
   const topics: AppState['topics'] = {}
   for (const t of api.topics()) topics[t.id] = { ticked: t.ticked, confidence: t.confidence }
+  //the designed defaults are data science answers; other fields start with roles and skills blank
+  const other = Boolean(activeModule())
   return {
     survey: {
-      targetRoles: s.targetRoles, finishedMonth: s.finishedMonth, finishedYear: s.finishedYear, mainGoal: s.mainGoal,
-      skillsToKeep: s.skillsToKeep, timePerDay: s.timePerDay, reminderTime: s.reminderTime,
+      targetRoles: other ? [] : s.targetRoles, finishedMonth: s.finishedMonth, finishedYear: s.finishedYear, mainGoal: s.mainGoal,
+      skillsToKeep: other ? '' : s.skillsToKeep, timePerDay: s.timePerDay, reminderTime: s.reminderTime,
     },
     transcript: 'before', includeGrades: false, typedCourses: '', topics, onboarded: false, remindersPaused: false, session: emptySession,
   }
@@ -89,7 +92,12 @@ export const freshState = (): AppState => initial()
 function load(): AppState {
   try {
     const raw = localStorage.getItem(storeKey())
-    if (raw) return { ...initial(), ...JSON.parse(raw) }
+    if (raw) {
+      const saved: AppState = { ...initial(), ...JSON.parse(raw) }
+      //a setup made for another field starts over with this field's topics
+      if (api.topics().every(t => saved.topics[t.id])) return saved
+      return { ...saved, topics: initial().topics, onboarded: false, session: emptySession }
+    }
   } catch { /* storage unavailable: start fresh */ }
   return initial()
 }
