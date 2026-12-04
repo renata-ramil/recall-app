@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { api, setFocus } from '../api'
 import { PILOT } from '../pilot/config'
 import { appKey, currentAccount } from '../auth/account'
-import { activeModule } from '../content/modules'
+import { activeModule, setActiveField } from '../content/modules'
 
 export type Sure = 'sure' | 'notSure' | 'dontKnow'
 export interface AnswerRecord { questionId: string; optionId: string; sure: Sure; right: boolean }
@@ -38,6 +38,8 @@ export interface SurveyAnswers {
   timePerDay: string | null
   reminderTime: string | null
   focus?: string | null
+  //pilot: the field the tester studied (the main app keeps it on the account)
+  field?: string | null
 }
 
 export interface AppState {
@@ -93,13 +95,22 @@ function load(): AppState {
   try {
     const raw = localStorage.getItem(storeKey())
     if (raw) {
-      const saved: AppState = { ...initial(), ...JSON.parse(raw) }
+      const parsed = JSON.parse(raw)
+      //pilot: the tester's field decides the skills; testers who started before the choice existed are in data science
+      if (PILOT) setActiveField(parsed.survey?.field)
+      const saved: AppState = { ...initial(), ...parsed }
       //a setup made for another field starts over with this field's topics
       if (api.topics().every(t => saved.topics[t.id])) return saved
       return { ...saved, topics: initial().topics, onboarded: false, session: emptySession }
     }
   } catch { /* storage unavailable: start fresh */ }
+  if (PILOT) setActiveField(null)
   return initial()
+}
+
+//every topic of the current field, unticked, for a field chosen during setup
+export function freshTopics(): AppState['topics'] {
+  return Object.fromEntries(api.topics().map(t => [t.id, { ticked: false, confidence: null }]))
 }
 
 interface Store {
@@ -124,7 +135,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     set: patch => setState(s => ({ ...s, ...(typeof patch === 'function' ? patch(s) : patch) })),
     setSession: patch => setState(s => ({ ...s, session: { ...s.session, ...(typeof patch === 'function' ? patch(s.session) : patch) } })),
     resetSession: () => setState(s => ({ ...s, session: { ...emptySession } })),
-    resetAll: () => { try { localStorage.removeItem(storeKey()) } catch { /* ignore */ } setState(initial()) },
+    resetAll: () => { try { localStorage.removeItem(storeKey()) } catch { /* ignore */ } if (PILOT) setActiveField(null); setState(initial()) },
   }), [state])
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

@@ -96,6 +96,17 @@ export function Today() {
             : <Btn cream onClick={start}>Start session</Btn>}
         </div>
 
+        {PILOT && !state.survey.field && (
+          <button type="button" className="today-survey" onClick={() => nav('/setup/survey')}
+            style={{ background: 'var(--sand)', borderRadius: 24, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, textAlign: 'left' }}>
+            <span style={{ display: 'flex', flexDirection: 'column' }}>
+              <span className="body-b">New: pick your field</span>
+              <span className="small">Practice biology, physics, economics and more. Your progress is kept.</span>
+            </span>
+            <span className="small-b" style={{ background: 'var(--paper)', borderRadius: 999, padding: '6px 14px', whiteSpace: 'nowrap' }}>9 fields</span>
+          </button>
+        )}
+
         {surveyDue() !== null && (
           <button type="button" className="today-survey" onClick={() => nav('/checkin')}
             style={{ background: 'var(--sand)', borderRadius: 24, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, textAlign: 'left' }}>

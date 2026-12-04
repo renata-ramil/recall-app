@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, FOCUS_OPTIONS, fadeLabel, hasJobData, sortByPriority, skillState, stateFill, topShare } from '../api'
 import { FadeCurve, ShareBar } from '../components/Visuals'
-import { useStore } from '../state/store'
+import { freshTopics, useStore } from '../state/store'
+import { FIELDS } from '../content/fields'
+import { setActiveField } from '../content/modules'
 import { Btn, BottomBar, Check, Note, Opt, StepHeader } from '../components/ui'
 import { PILOT } from '../pilot/config'
 import { assignGroups, setProfile } from '../pilot/engine'
@@ -84,16 +86,28 @@ export function SetupSurvey() {
   const up = (patch: Partial<typeof s>) => set({ survey: { ...s, ...patch } })
   //several roles allowed (P8 applied to several kinds of roles); weights average across them
   const toggleRole = (o: string) => up({ targetRoles: s.targetRoles.includes(o) ? s.targetRoles.filter(r => r !== o) : [...s.targetRoles, o] })
-  const ready = Boolean(s.targetRoles.length && s.finishedMonth && s.finishedYear && s.mainGoal && s.timePerDay && s.reminderTime)
+  //pilot: pick the field first; it changes the roles below and the skills in the next steps
+  const pickField = (id: string) => {
+    setActiveField(id)
+    set(st => ({ survey: { ...st.survey, field: id, targetRoles: [] }, topics: freshTopics(), ...(PILOT ? { onboarded: false } : {}) }))
+  }
+  const ready = Boolean((!PILOT || s.field) && s.targetRoles.length && s.finishedMonth && s.finishedYear && s.mainGoal && s.timePerDay && s.reminderTime)
   return (
     <div className="screen">
       <StepHeader step={1} total={4} title="Tell us about you" />
       <div style={{ flex: 1, minHeight: 0, padding: '16px 24px 0 24px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <Group label="Target roles, pick all that fit">
+        {PILOT && (
+          <Group label="What did you study?">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {FIELDS.map(f => <Opt key={f.id} selected={s.field === f.id} style={{ padding: '0 16px' }} onClick={() => pickField(f.id)}>{f.name}</Opt>)}
+            </div>
+          </Group>
+        )}
+        {(!PILOT || s.field) && <Group label="Target roles, pick all that fit">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {opts.targetRoleOptions.map(o => <Opt key={o} selected={s.targetRoles.includes(o)} style={{ padding: '0 16px' }} onClick={() => toggleRole(o)}>{o}</Opt>)}
           </div>
-        </Group>
+        </Group>}
         <Group label="When did you finish your program?">
           <div style={{ display: 'flex', gap: 8 }}>
             <PillSelect label="Month" value={s.finishedMonth ?? ''} options={MONTHS} onChange={v => up({ finishedMonth: v })} />
@@ -295,7 +309,7 @@ export function PlanList({ onPick }: { onPick?: (id: string) => void }) {
             <span className="plan-rank cap" aria-hidden="true">{i + 1}</span>
             <span className="body-b plan-name">{s.name}</span>
             <span className="plan-meta">
-              {PILOT ? <span className="small">Job weight {s.jobWeight.toFixed(1)}</span> : hasJobData() ? <ShareBar pct={topShare(s.id, roles)} /> : null}
+              {PILOT ? (hasJobData() ? <span className="small">Job weight {s.jobWeight.toFixed(1)}</span> : null) : hasJobData() ? <ShareBar pct={topShare(s.id, roles)} /> : null}
               {!PILOT && <span className="hide-phone"><FadeCurve recall={s.recall} halfLife={s.halfLifeDays ?? 3} width={72} height={28} /></span>}
             </span>
             <span className="small-b plan-state" style={{ background: stateFill(skillState(s)) }}>{fadeLabel(s)}</span>
@@ -322,7 +336,7 @@ export function YourPlan() {
     if (PILOT) {
       //setup answers only; typed course titles never leave the device
       const s = state.survey
-      logEvent('setup', { roles: s.targetRoles.join('|'), finished: finished ?? '', goal: s.mainGoal ?? '', time_per_day: s.timePerDay ?? '',
+      logEvent('setup', { field: s.field ?? 'data-science', roles: s.targetRoles.join('|'), finished: finished ?? '', goal: s.mainGoal ?? '', time_per_day: s.timePerDay ?? '',
         reminder: s.reminderTime ?? '', skills_to_keep: s.skillsToKeep, typed_course_count: state.typedCourses.split('\n').filter(l => l.trim()).length })
     }
     set({ onboarded: true }); nav('/today')
