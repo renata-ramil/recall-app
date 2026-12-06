@@ -65,6 +65,7 @@ export function Profile() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
           <Btn cream style={{ background: 'var(--cream-2)' }} onClick={() => { set({ remindersPaused: !state.remindersPaused }); if (PILOT) logEvent('reminder', { time: s.reminderTime ?? '', paused: state.remindersPaused ? 0 : 1 }) }}>{state.remindersPaused ? 'Resume reminders' : 'Pause reminders'}</Btn>
           <Btn cream style={{ background: 'var(--cream-2)' }} onClick={() => { if (PILOT) logEvent('delete_request'); resetPilot(); resetAll(); nav('/') }}>Delete my data</Btn>
+          <LinkRow label="How Recall works" icon="help" onClick={() => nav('/tour?back=/profile')} />
           <LinkRow label="Send feedback" icon="feedback" onClick={() => nav('/feedback?from=/profile')} />
           {PILOT && <p className="small muted" style={{ textAlign: 'center' }}><Link to="/privacy">Privacy notice</Link> · <Link to="/terms">Terms of use</Link></p>}
           {!PILOT && (

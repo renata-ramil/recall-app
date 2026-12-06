@@ -1,3 +1,4 @@
+import { tourSeen } from './Tour'
 import { useAuth } from '../auth/AuthContext'
 import { FeedbackPill } from './Feedback'
 import { useNavigate } from 'react-router-dom'
@@ -106,6 +107,17 @@ export function Today() {
             : <Btn cream onClick={start}>Start session</Btn>}
           {canExtra && <Btn cream onClick={() => setExtra(true)}>Practice anyway</Btn>}
         </div>
+
+        {!tourSeen() && (
+          <button type="button" className="today-survey" onClick={() => nav('/tour')}
+            style={{ background: 'var(--sky)', borderRadius: 24, padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, textAlign: 'left' }}>
+            <span style={{ display: 'flex', flexDirection: 'column' }}>
+              <span className="body-b">How Recall works</span>
+              <span className="small">How it picks your skills and what the labels mean.</span>
+            </span>
+            <span className="small-b" style={{ background: 'var(--paper)', borderRadius: 999, padding: '6px 14px', whiteSpace: 'nowrap' }}>3 cards</span>
+          </button>
+        )}
 
         {PILOT && !state.survey.field && (
           <button type="button" className="today-survey" onClick={() => nav('/setup/survey')}

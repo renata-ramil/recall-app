@@ -1,3 +1,4 @@
+import { tourSeen } from './Tour'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api, FOCUS_OPTIONS, fadeLabel, hasJobData, sortByPriority, sortByWeakness, skillState, stateFill, topShare } from '../api'
@@ -348,7 +349,7 @@ export function YourPlan() {
       logEvent('setup', { field: s.field ?? 'data-science', roles: s.targetRoles.join('|'), finished: finished ?? '', goal: s.mainGoal ?? '', time_per_day: s.timePerDay ?? '',
         reminder: s.reminderTime ?? '', skills_to_keep: s.skillsToKeep, typed_course_count: state.typedCourses.split('\n').filter(l => l.trim()).length })
     }
-    set({ onboarded: true }); nav('/today')
+    set({ onboarded: true }); nav(tourSeen() ? '/today' : '/tour')
   }
   return (
     <div className="screen">

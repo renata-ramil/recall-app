@@ -1,4 +1,5 @@
 import { StrictMode, useMemo } from 'react'
+import { TourScreen } from './screens/Tour'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { StoreProvider, useStore } from './state/store'
@@ -98,6 +99,7 @@ function App() {
         <Route path="/skills" element={<Guard><SkillsTab /></Guard>} />
         <Route path="/skills/:id" element={<Guard><SkillDetailScreen /></Guard>} />
         <Route path="/profile" element={<Guard><Profile /></Guard>} />
+        <Route path="/tour" element={<Guard><TourScreen /></Guard>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </div>
