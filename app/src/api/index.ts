@@ -1,7 +1,7 @@
 //the only module that knows where model values come from; swap the mock for a backend here
 import raw from './mock-data.json'
 import { PILOT } from '../pilot/config'
-import { daysUntilFade as pDaysUntilFade, halfLifeDays as pHalf, recallNow as pRecall } from '../pilot/engine'
+import { daysUntilFade as pDaysUntilFade, halfLifeDays as pHalf, lastAnswer, missRate, nextDueInDays, practiced as pPracticed, recallNow as pRecall } from '../pilot/engine'
 import { activeSkillIds } from '../pilot/bank'
 import { activeModule } from '../content/modules'
 import type { MockData, Skill, SkillState, Question, Scenario, SkillDetail, Summary, SummaryChange, Today, Topic, Transcript, Survey, Verdicts } from './types'
@@ -13,9 +13,12 @@ export const ROLE_OPTIONS = data.user.survey.targetRoleOptions
 //only data science has job posting data; other fields rank skills by how faded they are
 export const hasJobData = () => !activeModule()
 
-export function skillState(s: Pick<Skill, 'recall' | 'daysUntilFade'>): SkillState {
+//one rule everywhere: not practiced yet is "New"; under the fade line (or missed last time) is "Faded";
+//due within a day is "Fading soon"; anything else is "Solid"
+export function skillState(s: Pick<Skill, 'recall' | 'daysUntilFade' | 'practiced'>): SkillState {
+  if (s.practiced === false) return 'new'
   if (s.recall < FADE_THRESHOLD) return 'faded'
-  if (s.daysUntilFade <= 3) return 'fadingSoon'
+  if (s.daysUntilFade <= 1) return 'fadingSoon'
   return 'solid'
 }
 
@@ -36,7 +39,7 @@ export function jobWeightNotes(skillId: string, roles: string[]): string[] {
   return use.map(r => {
     const role = data.jobWeights.roles[r]
     const share = Math.round((role.skills[skillId]?.share ?? 0) * 100)
-    const who = r === 'Other' ? 'data job' : r.charAt(0).toLowerCase() + r.slice(1)
+    const who = r === 'Other' ? 'data job' : /^[A-Z]{2}/.test(r) ? r : r.charAt(0).toLowerCase() + r.slice(1)
     return `Asked for in ${share}% of ${role.postings.toLocaleString('en-US')} ${who} postings`
   })
 }
@@ -55,11 +58,28 @@ let focus: string = 'Both equally'
 export function setFocus(f: string | null | undefined) { focus = f ?? 'Both equally' }
 
 //why a skill is in today's session, in one plain line: its state and how often job postings ask for it
-export function whyToday(s: Skill, roles: string[], practiced: boolean): string {
-  const state = practiced ? fadeLabel(s).toLowerCase() : 'first practice'
+export function whyToday(s: Skill, roles: string[]): string {
+  const last = lastAnswer(s.id)
+  const ago = (d: number) => d === 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`
+  const reason = !last ? 'New to you: first practice'
+    : !last.right ? `You missed it ${ago(last.daysAgo)}`
+    : s.recall < FADE_THRESHOLD ? `Last right ${ago(last.daysAgo)}, likely fading now`
+    : `Last right ${ago(last.daysAgo)}, still solid`
   const notes = jobWeightNotes(s.id, roles)
   const top = notes.map(n => ({ n, v: Number(n.match(/(\d+)%/)?.[1] ?? 0) })).sort((a, b) => b.v - a.v)[0]
-  return top ? `${state.charAt(0).toUpperCase()}${state.slice(1)}. ${top.n}.` : `${state.charAt(0).toUpperCase()}${state.slice(1)}.`
+  return top ? `${reason}. ${top.n}.` : `${reason}.`
+}
+
+//when the skill comes back, in plain words
+export function nextPracticeText(id: string): string {
+  const d = nextDueInDays(id)
+  return d === null ? 'In an upcoming session' : d === 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In about ${d} days`
+}
+
+//weakest first: most misses in the last four answers, then lowest recall; never-practiced skills last
+export function sortByWeakness<T extends Pick<Skill, 'id' | 'recall'>>(skills: T[]): T[] {
+  const w = (s: T) => missRate(s.id) ?? -1
+  return [...skills].sort((a, b) => w(b) - w(a) || a.recall - b.recall)
 }
 
 export function priority(s: Pick<Skill, 'recall' | 'jobWeight'>): number {
@@ -74,11 +94,12 @@ export function sortByPriority<T extends Pick<Skill, 'recall' | 'jobWeight' | 'd
 }
 
 export function stateFill(state: SkillState): string {
-  return state === 'faded' ? 'var(--ochre)' : state === 'fadingSoon' ? 'var(--sand)' : 'var(--mint)'
+  return state === 'new' ? 'var(--cream-2-d)' : state === 'faded' ? 'var(--ochre)' : state === 'fadingSoon' ? 'var(--sand)' : 'var(--mint)'
 }
 
 export function fadeLabel(s: Pick<Skill, 'recall' | 'daysUntilFade'>): string {
   const state = skillState(s)
+  if (state === 'new') return 'New'
   if (state === 'faded') return 'Faded'
   //plain states only: the model's uncertainty is too wide for a fade date
   if (state === 'fadingSoon') return 'Fading soon'
@@ -108,7 +129,7 @@ function topicList(): Topic[] {
 function baseSkills(): Omit<Skill, 'jobWeight'>[] {
   return activeSkillIds().map(id => ({
     id, name: topicList().find(t => t.id === id)?.name ?? id,
-    recall: pRecall(id), daysUntilFade: pDaysUntilFade(id), halfLifeDays: Math.round(pHalf(id)),
+    recall: pRecall(id), daysUntilFade: pDaysUntilFade(id), halfLifeDays: Math.round(pHalf(id)), practiced: pPracticed(id),
   }))
 }
 

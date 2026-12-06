@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, FOCUS_OPTIONS, fadeLabel, hasJobData, sortByPriority, skillState, stateFill, topShare } from '../api'
+import { api, FOCUS_OPTIONS, fadeLabel, hasJobData, sortByPriority, sortByWeakness, skillState, stateFill, topShare } from '../api'
 import { FadeCurve, ShareBar } from '../components/Visuals'
 import { freshTopics, useStore } from '../state/store'
 import { FIELDS } from '../content/fields'
 import { setActiveField } from '../content/modules'
 import { Btn, BottomBar, Check, Note, Opt, StepHeader } from '../components/ui'
 import { PILOT } from '../pilot/config'
-import { assignGroups, setProfile } from '../pilot/engine'
+import { assignGroups, missRate, pilot, setProfile } from '../pilot/engine'
 import { logEvent } from '../pilot/log'
 import { startDemo } from '../auth/demo'
 import { useAuth } from '../auth/AuthContext'
@@ -297,10 +297,19 @@ export function TopicPicker() {
   )
 }
 
-export function PlanList({ onPick }: { onPick?: (id: string) => void }) {
+//plain line for the weakest-first view: right and wrong in the last four answers
+function weakLine(id: string): string {
+  const h = (pilot().history[id] ?? []).slice(-4)
+  if (!h.length || missRate(id) === null) return 'Not practiced yet'
+  const r = h.filter(p => p.right).length
+  return `${r} right, ${h.length - r} missed lately`
+}
+
+export function PlanList({ onPick, sort = 'priority' }: { onPick?: (id: string) => void; sort?: 'priority' | 'weak' }) {
   const { state } = useStore()
   const roles = state.survey.targetRoles
-  const skills = sortByPriority(api.skills(roles).filter(s => state.topics[s.id]?.ticked ?? true))
+  const mine = api.skills(roles).filter(s => state.topics[s.id]?.ticked ?? true)
+  const skills = sort === 'weak' ? sortByWeakness(mine) : sortByPriority(mine)
   return (
     <div className="plan-list">
       {skills.map((s, i) => {
@@ -309,7 +318,7 @@ export function PlanList({ onPick }: { onPick?: (id: string) => void }) {
             <span className="plan-rank cap" aria-hidden="true">{i + 1}</span>
             <span className="body-b plan-name">{s.name}</span>
             <span className="plan-meta">
-              {PILOT ? (hasJobData() ? <span className="small">Job weight {s.jobWeight.toFixed(1)}</span> : null) : hasJobData() ? <ShareBar pct={topShare(s.id, roles)} /> : null}
+              {PILOT ? (sort === 'weak' ? <span className="small">{weakLine(s.id)}</span> : hasJobData() ? <span className="small">In {topShare(s.id, roles)}% of postings</span> : null) : hasJobData() ? <ShareBar pct={topShare(s.id, roles)} /> : null}
               {!PILOT && <span className="hide-phone"><FadeCurve recall={s.recall} halfLife={s.halfLifeDays ?? 3} width={72} height={28} /></span>}
             </span>
             <span className="small-b plan-state" style={{ background: stateFill(skillState(s)) }}>{fadeLabel(s)}</span>
@@ -343,7 +352,7 @@ export function YourPlan() {
   }
   return (
     <div className="screen">
-      <StepHeader step={4} total={4} title="Your plan" subtitle={PILOT ? "Sorted by priority, recall today on the right" : hasJobData() ? "Sorted by priority. The bar is how often postings for your roles ask for each skill." : "Sorted by priority: the skills most likely to be fading come first."} onBack={() => nav('/setup/topics')} />
+      <StepHeader step={4} total={4} title="Your plan" subtitle={PILOT ? (hasJobData() ? "Sorted by priority: skills asked for most in postings for your roles come first." : "Sorted by priority: the skills most likely to be fading come first.") : hasJobData() ? "Sorted by priority. The bar is how often postings for your roles ask for each skill." : "Sorted by priority: the skills most likely to be fading come first."} onBack={() => nav('/setup/topics')} />
       <div style={{ flex: 1, minHeight: 0, paddingTop: 12 }}><PlanList /></div>
       <BottomBar><Btn onClick={start}>Start today's practice</Btn></BottomBar>
     </div>

@@ -139,8 +139,37 @@ function gapDays(skillId: string, now = Date.now()): number {
   return 180
 }
 
+//a right answer lifts recall to the ceiling; a miss or "I don't know" leaves it under the fade line, so the skill comes back the next day
+export const MISS_START = 0.5
+function startLevel(skillId: string): number {
+  const h = state.history[skillId] ?? []
+  return !h.length || h[h.length - 1].right ? MODEL.ceiling : MISS_START
+}
 export function recallNow(skillId: string, now = Date.now()): number {
-  return MODEL.ceiling * Math.pow(2, -gapDays(skillId, now) / halfLifeDays(skillId))
+  return startLevel(skillId) * Math.pow(2, -gapDays(skillId, now) / halfLifeDays(skillId))
+}
+
+//plain facts for "why this skill" lines
+export function practiced(skillId: string): boolean { return (state.history[skillId] ?? []).length > 0 }
+export function lastAnswer(skillId: string): { right: boolean; daysAgo: number } | null {
+  const h = state.history[skillId] ?? []
+  if (!h.length) return null
+  const p = h[h.length - 1]
+  return { right: p.right, daysAgo: dayNumber() - p.day }
+}
+//share of the last four answers that were wrong (0 to 1); null before any practice
+export function missRate(skillId: string): number | null {
+  const h = (state.history[skillId] ?? []).slice(-4)
+  return h.length ? h.filter(p => !p.right).length / h.length : null
+}
+//whole days until the skill is due again: 0 means today, null before any practice
+export function nextDueInDays(skillId: string): number | null {
+  const h = state.history[skillId] ?? []
+  if (!h.length) return null
+  const start = startLevel(skillId)
+  const t = start <= DUE_AT ? 0 : halfLifeDays(skillId) * Math.log2(start / DUE_AT) - gapDays(skillId)
+  const days = Math.max(0, Math.ceil(t))
+  return lastPracticeDay(skillId) === dayNumber() ? Math.max(1, days) : days
 }
 
 //plain state input for the UI: 0 means already at or under the fade line, 1 to 3 means close to it, else far
@@ -148,7 +177,7 @@ export function daysUntilFade(skillId: string): number {
   const r = recallNow(skillId)
   if (r <= DUE_AT) return 0
   const h = halfLifeDays(skillId)
-  return Math.max(0, Math.floor(h * Math.log2(MODEL.ceiling / DUE_AT) - gapDays(skillId)))
+  return Math.max(0, Math.floor(h * Math.log2(startLevel(skillId) / DUE_AT) - gapDays(skillId)))
 }
 
 // ---------- the two schedules ----------
@@ -180,7 +209,8 @@ export function isDue(skillId: string, today = dayNumber()): { due: boolean; ove
 export interface Plan { skillIds: string[]; checkin: boolean }
 
 //today's session: closing check-in after the pilot, else due skills first (most overdue, then priority), then new skills
-export function todaysPlan(ticked: string[], priority: (id: string) => number): Plan {
+//size: how many skills fit the time the person chose; extra: "Practice anyway", the weakest skills not yet practiced today
+export function todaysPlan(ticked: string[], priority: (id: string) => number, size = 3, extra = false): Plan {
   const today = dayNumber()
   const doneToday = ticked.filter(id => lastPracticeDay(id) === today)
   if (PILOT && COMPARISON && pilotDay() >= CHECKIN_FROM_DAY) {
@@ -197,7 +227,14 @@ export function todaysPlan(ticked: string[], priority: (id: string) => number): 
   const due = ticked.filter(id => isDue(id, today).due)
     .sort((a, b) => isDue(b, today).overdue - isDue(a, today).overdue || priority(b) - priority(a))
   const fresh = ticked.filter(id => !(state.history[id] ?? []).length).sort((a, b) => priority(b) - priority(a))
-  return { skillIds: [...doneToday, ...due, ...fresh].filter((v, i, a) => a.indexOf(v) === i).slice(0, 3), checkin: false }
+  //weakest first: most misses lately, then lowest recall
+  const weakest = ticked.filter(id => (state.history[id] ?? []).length && lastPracticeDay(id) !== today)
+    .sort((a, b) => (missRate(b) ?? 0) - (missRate(a) ?? 0) || recallNow(a) - recallNow(b))
+  if (extra) return { skillIds: [...fresh, ...weakest].slice(0, size), checkin: false }
+  const core = [...doneToday, ...due, ...fresh].filter((v, i, a) => a.indexOf(v) === i)
+  //light days are topped up with the weakest skills, so a session is never empty while there is something to practice
+  const topped = doneToday.length ? core : [...core, ...weakest].filter((v, i, a) => a.indexOf(v) === i)
+  return { skillIds: topped.slice(0, size), checkin: false }
 }
 
 //the item for this skill today: new items first; a check-in uses the one seen longest ago
@@ -295,7 +332,7 @@ export function curveFor(skillId: string) {
     const from = p.day - origin
     const to = i + 1 < h.length ? h[i + 1].day - origin : days
     if (i + 1 < h.length && h[i + 1].day === p.day) return
-    segs.push({ fromDay: from, toDay: to, start: MODEL.ceiling, halfLife: Math.pow(2, log2Half(skillId, p.at + 1)) })
+    segs.push({ fromDay: from, toDay: to, start: p.right ? MODEL.ceiling : MISS_START, halfLife: Math.pow(2, log2Half(skillId, p.at + 1)) })
   })
   if (!segs.length) segs.push({ fromDay: 0, toDay: days, start: recallNow(skillId), halfLife: halfLifeDays(skillId) })
   return { axisDays: days, todayDay: today - origin, segments: segs, practiceDays: [...new Set(h.map(p => p.day - origin))], projectionFromDay: today - origin }

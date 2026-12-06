@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom'
-import { api, fadeLabel, hasJobData, jobWeightNotes, skillState, stateFill } from '../api'
+import { api, fadeLabel, hasJobData, jobWeightNotes, nextPracticeText, skillState, stateFill, whyToday } from '../api'
 import { useStore } from '../state/store'
 import type { SkillDetail as Detail } from '../api/types'
 import { IconBtn } from '../components/ui'
@@ -11,8 +11,8 @@ function pilotDetail(id: string, base: Detail): Detail {
   const h = pilot().history[id] ?? []
   const today = dayNumber()
   return {
-    ...base, skillId: id, curve: curveFor(id), nextPractice: h.length ? 'Comes back on your schedule' : 'In an upcoming session',
-    recentAnswers: h.slice(-4).reverse().map(p => ({ topic: `${p.kind === 'checkin' ? 'Final check' : 'Practice'} ${p.itemId}`, correct: p.right, daysAgo: today - p.day })),
+    ...base, skillId: id, curve: curveFor(id), nextPractice: nextPracticeText(id),
+    recentAnswers: h.slice(-4).reverse().map(p => ({ topic: `${p.kind === 'checkin' ? 'Final check' : 'Question'}${p.dontKnow ? ', I don\'t know' : ''}`, correct: p.right, daysAgo: today - p.day })),
   }
 }
 
@@ -88,12 +88,14 @@ export function SkillDetailScreen() {
           <h1 className="h2">{skill.name}</h1>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-          <div style={{ display: 'flex', flexDirection: 'column' }}><span className="h1">{fadeLabel(skill)}</span><span className="small">how this skill stands today</span></div>
+          <div style={{ display: 'flex', flexDirection: 'column' }}><span className="h1">{fadeLabel(skill)}</span><span className="small">where this skill stands today</span></div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-            <span className="body-b">Half-life {skill.halfLifeDays ?? d.halfLifeDays} days</span>
+            {skill.practiced && <span className="body-b">Memory lasts ~{skill.halfLifeDays ?? d.halfLifeDays} days</span>}
             {hasJobData() && <span className="body-b">Job weight {skill.jobWeight.toFixed(1)}</span>}
           </div>
         </div>
+        <p className="small-b">{whyToday(skill, roles)}</p>
+        <p className="cap">{skill.practiced ? 'Memory lasts: days until you would likely get half as many questions right. A miss shortens it, a right answer lengthens it. ' : ''}{hasJobData() ? 'Job weight: how often postings for your roles ask for this skill, from 0.1 to 1.0 (the most asked-for skill).' : ''}</p>
         <p className="small">{api.plain(skill.id)}</p>
         {/* the job weight explains itself with the real posting counts behind it */}
         {jobWeightNotes(skill.id, roles).map(n => <p key={n} className="small">{n}</p>)}

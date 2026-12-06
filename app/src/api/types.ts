@@ -1,4 +1,4 @@
-export type SkillState = 'faded' | 'fadingSoon' | 'solid'
+export type SkillState = 'faded' | 'fadingSoon' | 'solid' | 'new'
 
 export interface Survey {
   targetRoles: string[]
@@ -32,6 +32,8 @@ export interface Skill {
   jobWeight: number
   daysUntilFade: number
   halfLifeDays?: number
+  //false until the person has answered a question on this skill
+  practiced?: boolean
 }
 
 export interface Option { id: string; text: string; misconception?: string }

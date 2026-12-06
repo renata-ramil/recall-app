@@ -6,9 +6,10 @@ import { FadeCurve } from '../components/Visuals'
 import { todayKey, useStore } from '../state/store'
 import { Btn, Nav } from '../components/ui'
 import { PILOT } from '../pilot/config'
-import { sessionPlan } from '../pilot/session'
-import { useEffect } from 'react'
-import { dayNumber, isPauseDay, markRestDay, pilot, streak, surveyDue } from '../pilot/engine'
+import { logEvent } from '../pilot/log'
+import { estimateMinutes, sessionPlan } from '../pilot/session'
+import { useEffect, useState } from 'react'
+import { dayNumber, isPauseDay, markRestDay, nextDueInDays, pilot, streak, surveyDue } from '../pilot/engine'
 
 function greeting(d = new Date(Date.now())): string {
   const h = d.getHours()
@@ -31,21 +32,30 @@ export function Today() {
   const nav = useNavigate()
   const { state, resetSession, setSession } = useStore()
   const { account } = useAuth()
-  const today = api.today()
+
   const skills = sortByPriority(api.skills(state.survey.targetRoles).filter(s => state.topics[s.id]?.ticked ?? true))
-  const plan = sessionPlan(state)
+  const done = state.session.completedOn === todayKey() || pilot().doneDays.includes(dayNumber())
+  const [extra, setExtra] = useState(false)
+  const plan = sessionPlan(state, extra)
   const sessionSkills = plan.skillIds.map(id => skills.find(s => s.id === id)).filter((s): s is NonNullable<typeof s> => Boolean(s))
   const scenario = plan.scenario
   //fade banner target: the next skill still above the threshold; one sitting at 60% today is already fading
-  const soonest = skills.filter(s => skillState(s) !== 'faded' && s.recall > FADE_THRESHOLD && s.daysUntilFade > 0).sort((a, b) => a.daysUntilFade - b.daysUntilFade)[0]
-  const showCountdown = Boolean(soonest) && soonest.daysUntilFade <= 2
-  const done = state.session.completedOn === todayKey() || pilot().doneDays.includes(dayNumber())
+  const soonest = skills.filter(s => s.practiced && skillState(s) !== 'faded' && s.recall > FADE_THRESHOLD && s.daysUntilFade > 0).sort((a, b) => a.daysUntilFade - b.daysUntilFade)[0]
+  //same rule as the labels: only a skill marked "Fading soon" and not practiced today gets the banner
+  const showCountdown = Boolean(soonest) && skillState(soonest) === 'fadingSoon' && !plan.skillIds.includes(soonest.id) && (pilot().history[soonest.id] ?? []).slice(-1)[0]?.day !== dayNumber()
   const nothingDue = !done && sessionSkills.length === 0
+  //"Practice anyway": the weakest skills not practiced yet today
+  const extraPlan = sessionPlan(state, true)
+  const canExtra = !extra && (done || nothingDue) && extraPlan.skillIds.length > 0 && !plan.checkin && !isPauseDay()
+  const dueDays = Object.entries(state.topics).filter(([, t]) => t.ticked).map(([id]) => nextDueInDays(id)).filter((d): d is number => d !== null && d > 0)
+  const nextDue = dueDays.length ? Math.min(...dueDays) : null
+  const minutes = estimateMinutes(plan)
   useEffect(() => { if (nothingDue) markRestDay() }, [nothingDue])
   const streakDays = streak()
 
   const start = () => {
     resetSession()
+    if (extra) logEvent('practice_anyway', { skills: plan.skillIds.join('|') })
     setSession({ startedAt: Date.now(), planIds: plan.skillIds, planCheckin: plan.checkin, planScenarioId: plan.scenario?.id ?? null })
     nav('/session/question')
   }
@@ -67,8 +77,8 @@ export function Today() {
         <div className="today-card" style={{ background: 'var(--navy)', borderRadius: 32, padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <div className="num-xl on-dark">{sessionSkills.length}</div>
-            <div style={{ flex: 1 }} className="title on-dark">{plan.checkin ? 'skills in the final check' : 'skills to refresh'}</div>
-            <div className="small on-dark-2">About {today.session.estimatedMinutes} minutes</div>
+            <div style={{ flex: 1 }} className="title on-dark">{plan.checkin ? (sessionSkills.length === 1 ? 'skill in the final check' : 'skills in the final check') : extra ? (sessionSkills.length === 1 ? 'extra skill' : 'extra skills') : done ? (sessionSkills.length === 1 ? 'skill practiced today' : 'skills practiced today') : sessionSkills.length === 1 ? 'skill to practice' : 'skills to practice'}</div>
+            {sessionSkills.length > 0 && !(done && !extra) && <div className="small on-dark-2">About {minutes} {minutes === 1 ? 'minute' : 'minutes'}</div>}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             {sessionSkills.map(s => (
@@ -79,7 +89,7 @@ export function Today() {
                   <span className="small-b" style={{ background: stateFill(skillState(s)), borderRadius: 999, padding: '2px 10px', whiteSpace: 'nowrap' }}>{fadeLabel(s)}</span>
                 </div>
                 {/* why this skill today: its state and how often postings for the person's roles ask for it */}
-                {!PILOT && <span className="cap muted">{whyToday(s, state.survey.targetRoles, (pilot().history[s.id] ?? []).length > 0)}</span>}
+                <span className="cap muted">{whyToday(s, state.survey.targetRoles)}</span>
               </div>
             ))}
           </div>
@@ -90,10 +100,11 @@ export function Today() {
             </div>
           )}
           {nothingDue
-            ? <div className="title on-dark" style={{ minHeight: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>{isPauseDay() ? 'Practice is paused until the final check. See you then.' : 'Nothing is due today. See you tomorrow.'}</div>
-            : done
+            ? <div className="title on-dark" style={{ minHeight: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>{isPauseDay() ? 'Practice is paused until the final check. See you then.' : nextDue ? `Nothing is due today. Next skill is due ${nextDue === 1 ? 'tomorrow' : `in ${nextDue} days`}.` : 'Nothing is due today.'}</div>
+            : done && !extra
             ? <div className="title on-dark" style={{ height: 56, display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>Done for today. Next session tomorrow.</div>
             : <Btn cream onClick={start}>Start session</Btn>}
+          {canExtra && <Btn cream onClick={() => setExtra(true)}>Practice anyway</Btn>}
         </div>
 
         {PILOT && !state.survey.field && (

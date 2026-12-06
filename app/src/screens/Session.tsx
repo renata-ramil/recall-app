@@ -1,6 +1,6 @@
 import { FeedbackPill } from './Feedback'
 import { useNavigate } from 'react-router-dom'
-import { api, hasJobData, recallWord } from '../api'
+import { api, fadeLabel, hasJobData, nextPracticeText, recallWord } from '../api'
 import type { ChoiceStep, ExplainStep } from '../api/types'
 import { todayKey, useStore, type Sure } from '../state/store'
 import { Btn, BottomBar, Check, Cross, IconBtn, Nav, Opt, Segments } from '../components/ui'
@@ -118,7 +118,7 @@ export function Question() {
             <h2 className="h2">{verdict}</h2>
             {!right && picked?.misconception && <p className="body-m">{picked.misconception}</p>}
             <p className="body">{q.explanation}</p>
-            <p className="title" style={right ? { marginTop: 8 } : undefined}>{right ? q.nextReviewIfRight : q.nextReviewIfWrong}</p>
+            <p className="title" style={right ? { marginTop: 8 } : undefined}>Saved. Next practice: {nextPracticeText(q.skillId).toLowerCase()}.</p>
             <div><FeedbackPill question={q.id} /></div>
             <div className="safe-bottom sticky-bottom" style={{ marginTop: 'auto', background: right ? 'var(--mint)' : 'var(--sand)', paddingBottom: 0 }}>
               <Btn onClick={next}>{last ? (plan.scenario ? 'Start scenario' : 'Finish session') : 'Next question'}</Btn>
@@ -257,14 +257,14 @@ export function SummaryScreen() {
   const points = scenarioPoints(plan.scenario, s.scenarioChoices, s.ratings)
   const scenarioTotal = plan.scenario ? plan.scenario.steps.length : 0
   const secs = s.startedAt && s.finishedAt ? Math.max(0, Math.round((s.finishedAt - s.startedAt) / 1000)) : null
-  const duration = secs === null ? mock.duration : `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+  const duration = secs === null ? mock.duration : secs < 60 ? `${secs} sec` : `${Math.floor(secs / 60)} min ${secs % 60} sec`
   //before and after values come from the forgetting model
   const rightById = Object.fromEntries(qs.map(q => [q.skillId, s.answers.some(a => a.questionId === q.id && a.right)]))
   const changes = (ids.filter(id => s.changes?.[id]).map(id => {
         const c = s.changes![id]
         //after = the estimate for tomorrow; plain words, no review dates
-        return { skillId: id, before: c.before, after: c.after, improved: rightById[id] ?? false, next: rightById[id] ? 'Stronger now' : 'Comes back soon' }
-      })).map(c => ({ ...c, name: api.skill(c.skillId)?.name ?? c.skillId }))
+        return { skillId: id, before: c.before, after: c.after, improved: rightById[id] ?? false, next: `Next practice: ${nextPracticeText(id).toLowerCase()}` }
+      })).map(c => { const sk = api.skill(c.skillId); return { ...c, name: sk?.name ?? c.skillId, now: sk ? fadeLabel(sk) : '' } })
   return (
     <div className="screen">
       <div className="safe-top" style={{ background: 'var(--navy)', padding: '48px 24px 24px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -285,7 +285,7 @@ export function SummaryScreen() {
         </div>
         <div style={{ display: 'flex', gap: 32 }}>
           {scenarioTotal > 0 && <div style={{ display: 'flex', flexDirection: 'column' }}><span className="num-l on-dark">{points} of {scenarioTotal}</span><span className="small on-dark-2">scenario points</span></div>}
-          <div style={{ display: 'flex', flexDirection: 'column' }}><span className="num-l on-dark">{duration}</span><span className="small on-dark-2">minutes</span></div>
+          <div style={{ display: 'flex', flexDirection: 'column' }}><span className="num-l on-dark">{duration}</span><span className="small on-dark-2">time</span></div>
         </div>
       </div>
       {!PILOT && (
@@ -301,7 +301,7 @@ export function SummaryScreen() {
                 <span className="moved-fill" style={{ ['--from' as string]: `${Math.round(c.before * 100)}%`, ['--to' as string]: `${Math.round(c.after * 100)}%`, background: c.improved ? 'var(--navy)' : 'var(--ochre)' }} />
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }} className="cap muted">
-                <span>Before: {recallWord(c.before)}</span><span>Now: {recallWord(c.after)}</span>
+                <span>Before: {recallWord(c.before)}</span><span>Now: {c.now}</span>
               </div>
             </div>
           ))}
@@ -312,7 +312,7 @@ export function SummaryScreen() {
           <div key={c.skillId} style={{ background: c.improved ? 'var(--mint)' : 'var(--ochre)', padding: '12px 24px', display: 'flex', flexDirection: 'column' }}>
             <span className="body-b">{c.name}</span>
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
-              <span className="h2">{recallWord(c.before)} to {recallWord(c.after)}</span><span className="small">{c.next}</span>
+              <span className="h2">{c.improved ? 'Right' : 'Missed'}, now {c.now}</span><span className="small">{c.next}</span>
             </div>
           </div>
         ))}
@@ -334,6 +334,7 @@ export function SummaryScreen() {
 
 export function SkillsTab() {
   const nav = useNavigate()
+  const [sort, setSort] = useState<'priority' | 'weak'>('priority')
   return (
     <div className="screen">
       <div className="safe-top" style={{ padding: '48px 24px 0 24px', display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -344,10 +345,14 @@ export function SkillsTab() {
             <FeedbackPill />
           </div>
         </div>
-        <p className="small muted">{PILOT ? 'Sorted by priority, recall today on the right' : hasJobData() ? 'Sorted by priority. The bar is how often postings for your roles ask for the skill, and the curve is where it is heading.' : 'Sorted by priority: the skills most likely to be fading come first. The curve is where each one is heading.'}</p>
+        <p className="small muted">{sort === 'weak' ? 'Weakest first: the skills you missed most in your last answers come first.' : hasJobData() ? 'Priority: skills that are fading and asked for most in postings for your roles come first.' : 'Priority: the skills most likely to be fading come first.'}</p>
+        <div style={{ display: 'flex', gap: 8 }} role="group" aria-label="Sort skills">
+          <Opt selected={sort === 'priority'} style={{ padding: '0 16px' }} onClick={() => setSort('priority')}>Priority</Opt>
+          <Opt selected={sort === 'weak'} style={{ padding: '0 16px' }} onClick={() => setSort('weak')}>Weakest first</Opt>
+        </div>
       </div>
       <div style={{ flex: 1, minHeight: 0, paddingTop: 12 }}>
-        <PlanList onPick={id => nav(`/skills/${id}`)} />
+        <PlanList onPick={id => nav(`/skills/${id}`)} sort={sort} />
       </div>
       <div className="safe-bottom" style={{ padding: '16px 24px 24px 24px' }}>
         <Nav active="skills" onGo={t => nav(`/${t}`)} />

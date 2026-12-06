@@ -9,17 +9,28 @@ import { dayNumber, itemFor, pilotDay, todaysPlan } from './engine'
 
 export interface SessionPlan { skillIds: string[]; questions: Question[]; scenario: Scenario | undefined; checkin: boolean }
 
-export function sessionPlan(state: AppState): SessionPlan {
+//how many skills fit the time the person chose in setup
+export function planSize(timePerDay: string | null | undefined): number {
+  const m = Number(String(timePerDay ?? '').match(/\d+/)?.[0] ?? 5)
+  return m >= 15 ? 6 : m >= 10 ? 5 : 3
+}
+
+//rough length of a session: about 40 seconds a question, 3 minutes a scenario
+export function estimateMinutes(plan: SessionPlan): number {
+  return Math.max(1, Math.round(plan.questions.length * 0.7 + (plan.scenario ? 3 : 0)))
+}
+
+export function sessionPlan(state: AppState, extra = false): SessionPlan {
   const roles = state.survey.targetRoles
   const tickedIds = Object.entries(state.topics).filter(([, t]) => t.ticked).map(([id]) => id)
   const pr = (id: string) => { const s = api.skill(id, roles); return s ? priority(s) : 0 }
-  const plan = todaysPlan(tickedIds, pr)
+  const plan = todaysPlan(tickedIds, pr, planSize(state.survey.timePerDay), extra)
   const questions = plan.skillIds.map(id => itemFor(id, plan.checkin)).filter((q): q is NonNullable<typeof q> => Boolean(q))
-  //a scenario every other day, rotating through the three in the content bank; none on check-in days or the common review day
-  //main app: a scenario every other calendar day, rotating through the same three
+  //a scenario every third day, rotating through the three in the content bank, so none repeats within nine days;
+  //none on check-in days, the common review day or in "Practice anyway"; the main app counts calendar days
   const day = PILOT ? pilotDay() : dayNumber()
   const scs = activeScenarios()
-  const scenario = scs.length && !plan.checkin && !(PILOT && COMPARISON && day === COMMON_REVIEW_DAY) && day % 2 === 1 ? scs[Math.floor((day - 1) / 2) % scs.length] : undefined
+  const scenario = scs.length && !plan.checkin && !extra && !(PILOT && COMPARISON && day === COMMON_REVIEW_DAY) && day % 3 === 1 ? scs[Math.floor((day - 1) / 3) % scs.length] : undefined
   return { skillIds: plan.skillIds, questions, scenario, checkin: plan.checkin }
 }
 
